@@ -1,0 +1,56 @@
+import Foundation
+import KindlingCore
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// AI cleanup with Apple's on-device model (macOS 26 with Apple Intelligence on).
+/// Nothing to download, runs on this Mac. Falls back to the plain rules when
+/// the model isn't available or its answer doesn't look like an edit.
+public enum AppleCleaner {
+    public enum Status: Equatable, Sendable {
+        case available
+        case unavailable(String)
+    }
+
+    public static var status: Status {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            switch SystemLanguageModel.default.availability {
+            case .available:
+                return .available
+            case .unavailable(.appleIntelligenceNotEnabled):
+                return .unavailable("Turn on Apple Intelligence in System Settings")
+            case .unavailable(.modelNotReady):
+                return .unavailable("Apple's model is still downloading")
+            case .unavailable(.deviceNotEligible):
+                return .unavailable("This Mac can't run Apple's model")
+            case .unavailable:
+                return .unavailable("Apple's model isn't available")
+            }
+        }
+        return .unavailable("Needs macOS 26")
+        #else
+        return .unavailable("Needs macOS 26")
+        #endif
+    }
+
+    /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
+    public static func clean(_ transcript: String) async -> String? {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            guard case .available = SystemLanguageModel.default.availability else { return nil }
+            do {
+                let session = LanguageModelSession(instructions: SmartCleanup.instructions)
+                let options = GenerationOptions(sampling: .greedy)
+                let response = try await session.respond(to: SmartCleanup.prompt(for: transcript), options: options)
+                let output = SmartCleanup.unwrap(response.content)
+                return SmartCleanup.accept(input: transcript, output: output) ? output : nil
+            } catch {
+                return nil
+            }
+        }
+        #endif
+        return nil
+    }
+}

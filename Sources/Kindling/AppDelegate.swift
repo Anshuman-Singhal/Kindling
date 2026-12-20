@@ -12,6 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let transcriber = Transcriber()
     private let lastClipItem = NSMenuItem(title: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
     private var lastText = ""
+    private let smartItem = NSMenuItem(title: "Smart Cleanup", action: #selector(toggleSmart), keyEquivalent: "")
+    private var smartCleanupOn: Bool {
+        get { UserDefaults.standard.object(forKey: "smartCleanup") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "smartCleanup") }
+    }
     private var accessTimer: Timer?
 
     private(set) var state: EmberState = .preparing {
@@ -30,6 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastClipItem.target = self
         lastClipItem.isHidden = true
         menu.addItem(lastClipItem)
+        menu.addItem(.separator())
+        smartItem.target = self
+        menu.addItem(smartItem)
         menu.addItem(.separator())
         let about = NSMenuItem(title: "\(AppInfo.name) \(AppInfo.version)", action: nil, keyEquivalent: "")
         about.isEnabled = false
@@ -76,7 +84,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             state = .transcribing
             Task {
                 do {
-                    let text = TextCleaner.clean(try await transcriber.transcribe(clip.samples))
+                    let raw = try await transcriber.transcribe(clip.samples)
+                    var text = TextCleaner.clean(raw)
+                    if smartCleanupOn, !raw.isEmpty, let smart = await AppleCleaner.clean(raw) {
+                        text = smart
+                    }
                     if !text.isEmpty {
                         lastText = text
                         lastClipItem.isHidden = false
@@ -91,6 +103,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = recorder.stop()
             state = .idle
         }
+    }
+
+    @objc private func toggleSmart() {
+        smartCleanupOn.toggle()
+        render()
     }
 
     @objc private func copyLast() {
@@ -120,5 +137,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.button?.image = FlameIcon.image(for: state)
         stateItem.title = state.menuTitle
         accessItem.isHidden = HotkeyMonitor.hasAccessibilityAccess
+        switch AppleCleaner.status {
+        case .available:
+            smartItem.title = "Smart Cleanup (follows \"scratch that\", \"actually…\")"
+            smartItem.isEnabled = true
+            smartItem.state = smartCleanupOn ? .on : .off
+        case .unavailable(let reason):
+            smartItem.title = "Smart Cleanup: \(reason)"
+            smartItem.isEnabled = false
+            smartItem.state = .off
+        }
     }
 }
