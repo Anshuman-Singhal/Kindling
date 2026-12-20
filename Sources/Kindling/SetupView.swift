@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import KindlingCore
+import KindlingSpeech
 
 /// The short first-run setup: permissions, the speech model, the hotkey, and Ember's room.
 @MainActor
