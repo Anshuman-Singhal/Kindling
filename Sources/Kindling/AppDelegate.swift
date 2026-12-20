@@ -1,29 +1,93 @@
 import AppKit
+import Combine
+import SwiftUI
 import KindlingCore
 import KindlingSpeech
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
-    private let stateItem = NSMenuItem(title: EmberState.idle.menuTitle, action: nil, keyEquivalent: "")
+    private let stateItem = NSMenuItem(title: EmberState.preparing.menuTitle, action: nil, keyEquivalent: "")
     private let accessItem = NSMenuItem(title: "Allow Keyboard Access…", action: #selector(askForAccess), keyEquivalent: "")
+    private let lastClipItem = NSMenuItem(title: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
+    private let smartItem = NSMenuItem(title: "Smart Cleanup", action: #selector(toggleSmart), keyEquivalent: "")
+    private let snoozeItem = NSMenuItem(title: "Snooze Ember", action: nil, keyEquivalent: "")
+
     private let hotkeys = HotkeyMonitor()
     private let recorder = Recorder()
     private let transcriber = Transcriber()
-    private let lastClipItem = NSMenuItem(title: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
+    private let pet = PetModel()
+    private lazy var petPanel = PetPanelController(model: pet)
+    private lazy var barPanel = BarPanelController(model: pet)
+    private let setup = SetupModel()
+    private var roomWindow: NSWindow?
+    private var setupWindow: NSWindow?
+    private var accessTimer: Timer?
+    private var presenceTimer: Timer?
+    private var settingsWatch: AnyCancellable?
     private var lastText = ""
-    private let smartItem = NSMenuItem(title: "Smart Cleanup", action: #selector(toggleSmart), keyEquivalent: "")
+    /// Ember stays on screen this long after pasting, for its happy hop.
+    private var lingerUntil = Date.distantPast
+    private var lastSize: PetSettings.Size?
+
     private var smartCleanupOn: Bool {
         get { UserDefaults.standard.object(forKey: "smartCleanup") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "smartCleanup") }
     }
-    private var accessTimer: Timer?
-
-    private(set) var state: EmberState = .preparing {
-        didSet { render() }
+    private var setupDone: Bool {
+        get { UserDefaults.standard.bool(forKey: "setupDone") }
+        set { UserDefaults.standard.set(newValue, forKey: "setupDone") }
     }
 
+    private(set) var state: EmberState = .preparing {
+        didSet {
+            pet.state = state
+            render()
+            updatePresence()
+        }
+    }
+
+    // MARK: Launch
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMenu()
+        pet.openRoom = { [weak self] in self?.openRoom() }
+        pet.openSetup = { [weak self] in self?.openSetup() }
+        recorder.onLevel = { [weak self] level in self?.pet.push(level: level) }
+
+        hotkeys.onAction = { [weak self] action in self?.handle(action) }
+        hotkeys.start()
+
+        lastSize = pet.settings.size
+        settingsWatch = pet.$settings.dropFirst().sink { [weak self] settings in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if settings.size != self.lastSize { self.lastSize = settings.size; self.petPanel.resize() }
+                self.render()
+                self.updatePresence()
+            }
+        }
+
+        if !setupDone {
+            openSetup()
+        } else if !HotkeyMonitor.hasAccessibilityAccess {
+            HotkeyMonitor.askForAccessibilityAccess()
+        }
+        watchForAccess()
+        render()
+        updatePresence()
+
+        Task {
+            do {
+                try await transcriber.prepare()
+            } catch {
+                NSLog("Kindling: speech model failed to load: \(error)")
+            }
+            if state == .preparing { state = .idle }
+        }
+    }
+
+    private func buildMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.toolTip = "\(AppInfo.name): hold Fn + left Control to dictate"
 
@@ -36,33 +100,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastClipItem.isHidden = true
         menu.addItem(lastClipItem)
         menu.addItem(.separator())
+
+        menu.addItem(item("Ember's Room…", #selector(openRoom), key: ","))
+        let snoozeMenu = NSMenu()
+        snoozeMenu.addItem(item("For 1 Hour", #selector(snoozeHour)))
+        snoozeMenu.addItem(item("Until Tomorrow", #selector(snoozeTomorrow)))
+        snoozeMenu.addItem(item("Wake Ember", #selector(wakeEmber)))
+        snoozeItem.submenu = snoozeMenu
+        menu.addItem(snoozeItem)
         smartItem.target = self
         menu.addItem(smartItem)
         menu.addItem(.separator())
+
+        menu.addItem(item("Setup Guide…", #selector(openSetup)))
         let about = NSMenuItem(title: "\(AppInfo.name) \(AppInfo.version)", action: nil, keyEquivalent: "")
         about.isEnabled = false
         menu.addItem(about)
         menu.addItem(NSMenuItem(title: "Quit \(AppInfo.name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem.menu = menu
-
-        hotkeys.onAction = { [weak self] action in self?.handle(action) }
-        hotkeys.start()
-
-        if !HotkeyMonitor.hasAccessibilityAccess {
-            HotkeyMonitor.askForAccessibilityAccess()
-            watchForAccess()
-        }
-        render()
-
-        Task {
-            do {
-                try await transcriber.prepare()
-            } catch {
-                NSLog("Kindling: speech model failed to load: \(error)")
-            }
-            if state == .preparing { state = .idle }
-        }
     }
+
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.target = self
+        return i
+    }
+
+    // MARK: Dictation
 
     private func handle(_ action: HotkeyMachine.Action) {
         switch action {
@@ -72,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             do {
+                pet.resetLevels()
                 try recorder.start()
                 state = .listening
             } catch {
@@ -93,6 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         lastText = text
                         lastClipItem.isHidden = false
                         Paster.paste(PasteText.prepare(text))
+                        pet.didPaste(text)
+                        lingerUntil = Date().addingTimeInterval(PetMood.happyFor + 0.7)
                     }
                 } catch {
                     NSLog("Kindling: transcription failed: \(error)")
@@ -104,6 +171,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             state = .idle
         }
     }
+
+    // MARK: Ember and the listening bar on screen
+
+    private func updatePresence() {
+        let now = Date()
+        let busy = state == .listening || state == .transcribing
+        let dictating = busy || now < lingerUntil
+
+        if pet.settings.showListeningBar && busy { barPanel.show() } else { barPanel.hide() }
+        if pet.settings.isVisible(at: now, dictating: dictating) { petPanel.show() } else { petPanel.hide() }
+
+        // Check again when the happy hop ends or a snooze runs out. No timer otherwise.
+        presenceTimer?.invalidate()
+        var next: Date?
+        if now < lingerUntil { next = lingerUntil }
+        if let until = pet.settings.snoozedUntil, until > now { next = min(next ?? until, until) }
+        if let next {
+            presenceTimer = Timer.scheduledTimer(withTimeInterval: next.timeIntervalSince(now) + 0.05, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updatePresence() }
+            }
+        }
+    }
+
+    // MARK: Windows
+
+    @objc private func openRoom() {
+        if roomWindow == nil {
+            roomWindow = makeWindow(title: "Ember's Room", view: RoomView(model: pet))
+        }
+        present(roomWindow)
+    }
+
+    @objc private func openSetup() {
+        setup.step = 0
+        if setupWindow == nil {
+            setupWindow = makeWindow(title: "Welcome to Kindling", view: SetupView(model: pet, setup: setup) { [weak self] in
+                self?.setupDone = true
+                self?.setupWindow?.close()
+            })
+        }
+        present(setupWindow)
+    }
+
+    private func makeWindow<V: View>(title: String, view: V) -> NSWindow {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = title
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }
+
+    private func present(_ window: NSWindow?) {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Menu actions
+
+    @objc private func snoozeHour() { pet.snooze(hours: 1) }
+    @objc private func snoozeTomorrow() { pet.snoozeUntilTomorrow() }
+    @objc private func wakeEmber() { pet.wake() }
 
     @objc private func toggleSmart() {
         smartCleanupOn.toggle()
@@ -120,8 +249,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watchForAccess()
     }
 
-    /// Restarts the key watcher once the user grants access, with no relaunch.
+    /// Restarts the key watcher once access is granted, with no relaunch.
     private func watchForAccess() {
+        guard !HotkeyMonitor.hasAccessibilityAccess else { return }
         accessTimer?.invalidate()
         accessTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
@@ -137,6 +267,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.button?.image = FlameIcon.image(for: state)
         stateItem.title = state.menuTitle
         accessItem.isHidden = HotkeyMonitor.hasAccessibilityAccess
+        let snoozed = pet.settings.isSnoozed(at: Date())
+        snoozeItem.title = snoozed ? "Ember is snoozing" : "Snooze Ember"
         switch AppleCleaner.status {
         case .available:
             smartItem.title = "Smart Cleanup (follows \"scratch that\", \"actually…\")"
