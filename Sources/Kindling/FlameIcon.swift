@@ -31,7 +31,7 @@ enum FlameIcon {
             NSGraphicsContext.current?.compositingOperation = .destinationOut
             let eyeY = h * 0.34
             for x in [w * 0.38, w * 0.62] {
-                if state == .idle {
+                if state == .idle || state == .preparing {
                     let lid = NSBezierPath(rect: NSRect(x: x - 1.3, y: eyeY, width: 2.6, height: 0.9))
                     lid.fill()
                 } else {

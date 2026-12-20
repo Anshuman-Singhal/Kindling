@@ -1,0 +1,54 @@
+import AVFoundation
+import FluidAudio
+import KindlingCore
+
+/// Turns 16 kHz mono audio into text on this Mac with Parakeet (English model).
+/// The model downloads once on first use, then loads from disk.
+public actor Transcriber {
+    private var manager: AsrManager?
+
+    public init() {}
+
+    public var isReady: Bool { manager != nil }
+
+    /// Downloads (first time only) and loads the speech model.
+    public func prepare() async throws {
+        guard manager == nil else { return }
+        let models = try await AsrModels.downloadAndLoad(version: .v2)
+        let manager = AsrManager(config: .default)
+        try await manager.loadModels(models)
+        self.manager = manager
+    }
+
+    public func transcribe(_ samples: [Float]) async throws -> String {
+        try await prepare()
+        guard let manager else { return "" }
+        let result = try await manager.transcribe(samples)
+        return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Reads any sound file macOS can open and converts it to 16 kHz mono.
+    public static func loadSamples(from url: URL) throws -> [Float] {
+        let file = try AVAudioFile(forReading: url)
+        let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: AudioClip.sampleRate,
+                                   channels: 1, interleaved: false)!
+        guard let input = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
+                                           frameCapacity: AVAudioFrameCount(file.length)),
+              let converter = AVAudioConverter(from: file.processingFormat, to: target) else {
+            throw NSError(domain: "Kindling", code: 2, userInfo: [NSLocalizedDescriptionKey: "Can't read \(url.lastPathComponent)"])
+        }
+        try file.read(into: input)
+        let ratio = target.sampleRate / file.processingFormat.sampleRate
+        let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: AVAudioFrameCount(Double(input.frameLength) * ratio) + 1024)!
+        var fed = false
+        var error: NSError?
+        converter.convert(to: out, error: &error) { _, status in
+            if fed { status.pointee = .endOfStream; return nil }
+            fed = true
+            status.pointee = .haveData
+            return input
+        }
+        if let error { throw error }
+        return Array(UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(out.frameLength)))
+    }
+}

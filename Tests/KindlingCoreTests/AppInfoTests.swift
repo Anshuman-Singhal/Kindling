@@ -8,7 +8,7 @@ final class AppInfoTests: XCTestCase {
     }
 
     func testEveryStateHasAMenuTitle() {
-        for state in [EmberState.idle, .listening, .transcribing] {
+        for state in [EmberState.preparing, .idle, .listening, .transcribing] {
             XCTAssertFalse(state.menuTitle.isEmpty)
         }
     }

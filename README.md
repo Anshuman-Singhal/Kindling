@@ -11,7 +11,7 @@ Hold **Fn + left Control** and talk, or double-tap them to start and tap again t
 - [x] Menu bar shell with Ember's flame
 - [x] Hotkey: hold to talk, double-tap to toggle
 - [x] Microphone recording, only while active
-- [ ] On-device speech to text (Parakeet, English)
+- [x] On-device speech to text (Parakeet, English)
 - [ ] Cleanup: remove ums, ahs and stutters
 - [ ] Paste at the cursor and restore the clipboard
 - [ ] Press Escape to cancel a recording

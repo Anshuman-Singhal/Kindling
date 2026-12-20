@@ -8,12 +8,14 @@ public enum AppInfo {
 
 /// What Ember is doing right now. The menu bar icon and the pet react to this.
 public enum EmberState: Equatable, Sendable {
+    case preparing
     case idle
     case listening
     case transcribing
 
     public var menuTitle: String {
         switch self {
+        case .preparing: return "Getting ready (first run downloads the speech model)…"
         case .idle: return "Ember is resting"
         case .listening: return "Listening…"
         case .transcribing: return "Writing…"

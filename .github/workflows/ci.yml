@@ -20,6 +20,13 @@ jobs:
       - name: Tests were not deleted or skipped
         run: scripts/check-test-count.sh test.log
 
+      - name: Speech accuracy on a known sentence
+        run: |
+          swift build -c release --product kindling-transcribe
+          SENTENCE="Please send the quarterly report to the team by Friday afternoon, and remind Maya about the budget meeting."
+          say -o /tmp/speech.aiff "$SENTENCE"
+          "$(swift build -c release --show-bin-path)/kindling-transcribe" /tmp/speech.aiff --expect "$SENTENCE" --max-wer 0.15
+
       - name: Build Kindling.app
         run: scripts/bundle.sh
 

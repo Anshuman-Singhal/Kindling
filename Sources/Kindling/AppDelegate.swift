@@ -1,5 +1,6 @@
 import AppKit
 import KindlingCore
+import KindlingSpeech
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,10 +9,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let accessItem = NSMenuItem(title: "Allow Keyboard Access…", action: #selector(askForAccess), keyEquivalent: "")
     private let hotkeys = HotkeyMonitor()
     private let recorder = Recorder()
+    private let transcriber = Transcriber()
     private let lastClipItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var accessTimer: Timer?
 
-    private(set) var state: EmberState = .idle {
+    private(set) var state: EmberState = .preparing {
         didSet { render() }
     }
 
@@ -42,6 +44,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             watchForAccess()
         }
         render()
+
+        Task {
+            do {
+                try await transcriber.prepare()
+            } catch {
+                NSLog("Kindling: speech model failed to load: \(error)")
+            }
+            if state == .preparing { state = .idle }
+        }
     }
 
     private func handle(_ action: HotkeyMachine.Action) {
@@ -60,11 +71,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         case .finishRecording:
             let clip = recorder.stop()
-            state = .idle
-            // Transcription comes in the next step. For now, show what was heard.
-            if !clip.isTooShort {
-                lastClipItem.title = String(format: "Last recording: %.1f s", clip.duration)
-                lastClipItem.isHidden = false
+            guard !clip.isTooShort else { state = .idle; return }
+            state = .transcribing
+            Task {
+                do {
+                    let text = try await transcriber.transcribe(clip.samples)
+                    // Pasting at the cursor comes in a later step. For now, show it in the menu.
+                    lastClipItem.title = "Heard: " + (text.count > 60 ? text.prefix(60) + "…" : text)
+                    lastClipItem.isHidden = text.isEmpty
+                } catch {
+                    NSLog("Kindling: transcription failed: \(error)")
+                }
+                state = .idle
             }
         case .cancelRecording:
             _ = recorder.stop()
