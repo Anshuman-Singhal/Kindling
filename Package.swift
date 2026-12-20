@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     dependencies: [
         // On-device speech to text (Parakeet on the Neural Engine). Apache 2.0.
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.12.4"),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8"),
     ],
     targets: [
         // Pure logic with no AppKit, so it can be tested on its own.

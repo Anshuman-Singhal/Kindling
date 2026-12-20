@@ -1,4 +1,5 @@
 import AVFoundation
+import Foundation
 import FluidAudio
 import KindlingCore
 
@@ -23,7 +24,8 @@ public actor Transcriber {
     public func transcribe(_ samples: [Float]) async throws -> String {
         try await prepare()
         guard let manager else { return "" }
-        let result = try await manager.transcribe(samples)
+        var decoderState = TdtDecoderState.make()
+        let result = try await manager.transcribe(samples, decoderState: &decoderState)
         return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
