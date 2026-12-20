@@ -12,7 +12,7 @@ Hold **Fn + left Control** and talk, or double-tap them to start and tap again t
 - [x] Hotkey: hold to talk, double-tap to toggle
 - [x] Microphone recording, only while active
 - [x] On-device speech to text (Parakeet, English)
-- [ ] Cleanup: remove ums, ahs and stutters
+- [x] Cleanup: remove ums, ahs and stutters; "scratch that"; "new line"
 - [ ] Paste at the cursor and restore the clipboard
 - [ ] Press Escape to cancel a recording
 - [ ] Personal word list: names and terms spelled your way

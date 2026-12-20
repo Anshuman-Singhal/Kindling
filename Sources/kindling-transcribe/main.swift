@@ -25,6 +25,7 @@ do {
     let text = try await transcriber.transcribe(samples)
     let done = Date()
     print(text)
+    if args.contains("--clean") { print("cleaned: " + TextCleaner.clean(text)) }
     let audioSeconds = Double(samples.count) / AudioClip.sampleRate
     let took = done.timeIntervalSince(loaded)
     FileHandle.standardError.write(Data(String(format: "model load %.1fs, %.1fs of audio transcribed in %.2fs (%.0fx real time)\n",

@@ -1,0 +1,53 @@
+import XCTest
+@testable import KindlingCore
+
+/// Saved before-and-after examples. Each one must come out exactly as written.
+final class TextCleanerTests: XCTestCase {
+    private func check(_ raw: String, _ expected: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(TextCleaner.clean(raw), expected, file: file, line: line)
+    }
+
+    func testRemovesFillers() {
+        check("Um, I think we should, uh, ship it on Friday.", "I think we should ship it on Friday.")
+        check("So, um, yeah.", "So, yeah.")
+        check("Hmm. Let me think about it.", "Let me think about it.")
+    }
+
+    func testLeavesNormalWordsAlone() {
+        check("The umbrella is in the hall.", "The umbrella is in the hall.")
+        check("Errands are done, ahead of schedule.", "Errands are done, ahead of schedule.")
+    }
+
+    func testCollapsesStutters() {
+        check("I I think the the plan works.", "I think the plan works.")
+        check("He had had enough.", "He had had enough.")
+    }
+
+    func testScratchThatDropsTheSentenceBefore() {
+        check("Send it Monday. Actually scratch that, send it Tuesday.", "Send it Tuesday.")
+        check("Meet at noon. Scratch that. Meet at one.", "Meet at one.")
+    }
+
+    func testDeleteThatLastPart() {
+        check("Thanks for the notes. I loved the intro. Wait, delete that last part. See you soon.",
+              "Thanks for the notes. See you soon.")
+    }
+
+    func testUndoAtTheStartJustDisappears() {
+        check("Scratch that. Hello there.", "Hello there.")
+    }
+
+    func testNewLineAndParagraph() {
+        check("Hi Sam, new paragraph, thanks for the update. New line. Talk soon.",
+              "Hi Sam\n\nThanks for the update.\nTalk soon.")
+    }
+
+    func testCapitalizesAfterEdits() {
+        check("uh, okay. um, sounds good.", "Okay. Sounds good.")
+    }
+
+    func testEmptyAndFillerOnly() {
+        check("", "")
+        check("Um.", "")
+    }
+}

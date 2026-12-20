@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             state = .transcribing
             Task {
                 do {
-                    let text = try await transcriber.transcribe(clip.samples)
+                    let text = TextCleaner.clean(try await transcriber.transcribe(clip.samples))
                     // Pasting at the cursor comes in a later step. For now, show it in the menu.
                     lastClipItem.title = "Heard: " + (text.count > 60 ? text.prefix(60) + "…" : text)
                     lastClipItem.isHidden = text.isEmpty

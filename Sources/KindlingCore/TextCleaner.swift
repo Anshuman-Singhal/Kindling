@@ -1,0 +1,111 @@
+import Foundation
+
+/// Fast, rule-based tidy-up of a raw transcript. Runs on every dictation,
+/// with or without the AI model:
+/// - takes out filler sounds (um, uh, er, ah, hmm…)
+/// - collapses stutters ("the the" → "the")
+/// - follows "scratch that" / "delete that": drops what came just before it
+/// - turns "new line" and "new paragraph" into line breaks
+/// - fixes spacing and capitals that the edits leave behind
+public enum TextCleaner {
+    static let fillers: Set<String> = ["um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "ahh", "hmm", "hm", "mm", "mhm"]
+    /// Words that are fine to say twice in a row.
+    static let okToRepeat: Set<String> = ["had", "that", "is", "very", "really", "so", "no", "bye", "ha"]
+
+    static let undoPhrases = ["scratch that", "delete that last part", "delete that", "strike that"]
+
+    public static func clean(_ raw: String) -> String {
+        var text = raw
+        text = applyLineBreaks(text)
+        text = removeFillers(text)
+        text = applyUndo(text)
+        text = collapseStutters(text)
+        text = tidy(text)
+        return text
+    }
+
+    // MARK: Steps
+
+    static func applyLineBreaks(_ text: String) -> String {
+        var t = text
+        t = replace(t, #"[,.]?\s*\bnew paragraph\b[,.]?\s*"#, with: "\n\n")
+        t = replace(t, #"[,.]?\s*\bnew line\b[,.]?\s*"#, with: "\n")
+        return t
+    }
+
+    static func removeFillers(_ text: String) -> String {
+        let words = fillers.sorted { $0.count > $1.count }.joined(separator: "|")
+        // A filler plus the comma or space around it, e.g. "So, um, I think" → "So, I think".
+        return replace(text, #"(?i)(,\s*)?\b("# + words + #")\b[.,]?(?=\s|$|[.,!?])"#, with: "")
+    }
+
+    /// "Send it Monday. Actually scratch that, send it Tuesday." → "Send it Tuesday."
+    /// Drops the sentence or clause right before the phrase, and the phrase itself.
+    static func applyUndo(_ text: String) -> String {
+        var t = text
+        let pattern = "(?i)\\b(actually,?\\s+|wait,?\\s+|no,?\\s+)*(" + undoPhrases.joined(separator: "|") + ")\\b[.,!]?\\s*"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return t }
+        while let match = regex.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
+              let range = Range(match.range, in: t) {
+            let before = t[..<range.lowerBound]
+            // Back up to the end of the previous sentence (or a comma inside a long one).
+            var cut = before.startIndex
+            let trimmed = before.trimmingCharacters(in: .whitespaces)
+            let body = trimmed.last.map { ".!?,".contains($0) } == true ? String(trimmed.dropLast()) : trimmed
+            if let boundary = body.lastIndex(where: { ".!?\n".contains($0) }) {
+                cut = before.index(before.startIndex, offsetBy: body.distance(from: body.startIndex, to: boundary) + 1)
+            }
+            t = String(t[..<cut]) + " " + String(t[range.upperBound...])
+        }
+        return t
+    }
+
+    static func collapseStutters(_ text: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: #"(?i)\b(\w+)(\s+\1\b)+"#) else { return text }
+        var t = text
+        var offset = 0
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let whole = Range(match.range, in: text), let word = Range(match.range(at: 1), in: text) else { continue }
+            if okToRepeat.contains(text[word].lowercased()) { continue }
+            let start = t.index(t.startIndex, offsetBy: text.distance(from: text.startIndex, to: whole.lowerBound) - offset)
+            let end = t.index(start, offsetBy: text.distance(from: whole.lowerBound, to: whole.upperBound))
+            t.replaceSubrange(start..<end, with: text[word])
+            offset += text.distance(from: whole.lowerBound, to: whole.upperBound) - text[word].count
+        }
+        return t
+    }
+
+    static func tidy(_ text: String) -> String {
+        var t = text
+        t = replace(t, #"[ \t]+"#, with: " ")
+        t = replace(t, #" +([,.!?;:])"#, with: "$1")
+        t = replace(t, #"([,;:])(?:\s*[,;:])+"#, with: "$1")
+        t = replace(t, #",\s*([.!?])"#, with: "$1")
+        t = replace(t, #"^[\s,.;:]+"#, with: "")
+        t = replace(t, #" *\n *"#, with: "\n")
+        t = replace(t, #"\n{3,}"#, with: "\n\n")
+        t = t.trimmingCharacters(in: .whitespaces)
+        return capitalizeSentences(t)
+    }
+
+    static func capitalizeSentences(_ text: String) -> String {
+        var result = ""
+        var capNext = true
+        for ch in text {
+            if capNext, ch.isLetter {
+                result.append(contentsOf: ch.uppercased())
+                capNext = false
+            } else {
+                result.append(ch)
+                if ".!?\n".contains(ch) { capNext = true }
+                else if !ch.isWhitespace { capNext = false }
+            }
+        }
+        return result
+    }
+
+    static func replace(_ text: String, _ pattern: String, with template: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
+        return regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
+    }
+}
