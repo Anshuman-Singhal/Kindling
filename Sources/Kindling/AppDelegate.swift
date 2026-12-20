@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let stateItem = NSMenuItem(title: EmberState.idle.menuTitle, action: nil, keyEquivalent: "")
     private let accessItem = NSMenuItem(title: "Allow Keyboard Access…", action: #selector(askForAccess), keyEquivalent: "")
     private let hotkeys = HotkeyMonitor()
+    private let recorder = Recorder()
+    private let lastClipItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var accessTimer: Timer?
 
     private(set) var state: EmberState = .idle {
@@ -22,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(stateItem)
         accessItem.target = self
         menu.addItem(accessItem)
+        lastClipItem.isEnabled = false
+        lastClipItem.isHidden = true
+        menu.addItem(lastClipItem)
         menu.addItem(.separator())
         let about = NSMenuItem(title: "\(AppInfo.name) \(AppInfo.version)", action: nil, keyEquivalent: "")
         about.isEnabled = false
@@ -40,10 +45,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handle(_ action: HotkeyMachine.Action) {
-        // Recording and transcription come in later steps. For now Ember just wakes up.
         switch action {
-        case .startRecording: state = .listening
-        case .finishRecording, .cancelRecording: state = .idle
+        case .startRecording:
+            guard Recorder.hasMicrophoneAccess else {
+                Task { _ = await Recorder.askForMicrophoneAccess() }
+                return
+            }
+            do {
+                try recorder.start()
+                state = .listening
+            } catch {
+                NSLog("Kindling: could not start the microphone: \(error.localizedDescription)")
+                state = .idle
+            }
+        case .finishRecording:
+            let clip = recorder.stop()
+            state = .idle
+            // Transcription comes in the next step. For now, show what was heard.
+            if !clip.isTooShort {
+                lastClipItem.title = String(format: "Last recording: %.1f s", clip.duration)
+                lastClipItem.isHidden = false
+            }
+        case .cancelRecording:
+            _ = recorder.stop()
+            state = .idle
         }
     }
 
