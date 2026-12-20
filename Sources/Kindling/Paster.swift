@@ -1,0 +1,58 @@
+import AppKit
+import KindlingCore
+
+/// Types text at the cursor in whatever app is in front: puts it on the
+/// clipboard, presses Cmd+V, then puts your old clipboard back.
+@MainActor
+enum Paster {
+    private static let vKeyCode: CGKeyCode = 9
+
+    /// Returns false if it couldn't paste (no Accessibility access); the text is
+    /// then left on the clipboard so you can paste it yourself.
+    @discardableResult
+    static func paste(_ text: String) -> Bool {
+        let board = NSPasteboard.general
+        let saved = snapshot(of: board)
+
+        board.clearContents()
+        board.setString(text, forType: .string)
+        let ourChange = board.changeCount
+
+        guard HotkeyMonitor.hasAccessibilityAccess else { return false }
+
+        let source = CGEventSource(stateID: .combinedSessionState)
+        for keyDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: keyDown)
+            event?.flags = .maskCommand
+            event?.post(tap: .cghidEventTap)
+        }
+
+        // Give the app time to read the clipboard before we put the old one back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard PasteText.shouldRestoreClipboard(changeCountAfterOurWrite: ourChange,
+                                                   changeCountNow: board.changeCount) else { return }
+            restore(saved, to: board)
+        }
+        return true
+    }
+
+    /// Copies every item and type on the clipboard, so images and files survive too.
+    private static func snapshot(of board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
+        (board.pasteboardItems ?? []).map { item in
+            var types: [NSPasteboard.PasteboardType: Data] = [:]
+            for type in item.types { if let data = item.data(forType: type) { types[type] = data } }
+            return types
+        }
+    }
+
+    private static func restore(_ saved: [[NSPasteboard.PasteboardType: Data]], to board: NSPasteboard) {
+        board.clearContents()
+        guard !saved.isEmpty else { return }
+        let items = saved.map { types -> NSPasteboardItem in
+            let item = NSPasteboardItem()
+            for (type, data) in types { item.setData(data, forType: type) }
+            return item
+        }
+        board.writeObjects(items)
+    }
+}

@@ -10,7 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotkeys = HotkeyMonitor()
     private let recorder = Recorder()
     private let transcriber = Transcriber()
-    private let lastClipItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let lastClipItem = NSMenuItem(title: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
+    private var lastText = ""
     private var accessTimer: Timer?
 
     private(set) var state: EmberState = .preparing {
@@ -26,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(stateItem)
         accessItem.target = self
         menu.addItem(accessItem)
-        lastClipItem.isEnabled = false
+        lastClipItem.target = self
         lastClipItem.isHidden = true
         menu.addItem(lastClipItem)
         menu.addItem(.separator())
@@ -76,9 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task {
                 do {
                     let text = TextCleaner.clean(try await transcriber.transcribe(clip.samples))
-                    // Pasting at the cursor comes in a later step. For now, show it in the menu.
-                    lastClipItem.title = "Heard: " + (text.count > 60 ? text.prefix(60) + "…" : text)
-                    lastClipItem.isHidden = text.isEmpty
+                    if !text.isEmpty {
+                        lastText = text
+                        lastClipItem.isHidden = false
+                        Paster.paste(PasteText.prepare(text))
+                    }
                 } catch {
                     NSLog("Kindling: transcription failed: \(error)")
                 }
@@ -88,6 +91,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = recorder.stop()
             state = .idle
         }
+    }
+
+    @objc private func copyLast() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lastText, forType: .string)
     }
 
     @objc private func askForAccess() {
