@@ -44,6 +44,11 @@ jobs:
           sleep 8
           screencapture -x screenshot.png || true
           kill "$PID" || true
+          # Print a small copy into the log so reviewers without artifact access can see it.
+          if [ -f screenshot.png ]; then
+            sips -Z 1600 -s format jpeg -s formatOptions 70 screenshot.png --out shot-small.jpg >/dev/null
+            echo "SCREENSHOT-BEGIN"; base64 -i shot-small.jpg | fold -w 2000; echo "SCREENSHOT-END"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
