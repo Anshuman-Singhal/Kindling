@@ -28,8 +28,8 @@ public enum TextCleaner {
 
     static func applyLineBreaks(_ text: String) -> String {
         var t = text
-        t = replace(t, #"[,.]?\s*\bnew paragraph\b[,.]?\s*"#, with: "\n\n")
-        t = replace(t, #"[,.]?\s*\bnew line\b[,.]?\s*"#, with: "\n")
+        t = replace(t, #",?\s*\bnew paragraph\b[,.]?\s*"#, with: "\n\n")
+        t = replace(t, #",?\s*\bnew line\b[,.]?\s*"#, with: "\n")
         return t
     }
 

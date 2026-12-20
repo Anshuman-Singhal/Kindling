@@ -9,7 +9,8 @@ final class TextCleanerTests: XCTestCase {
 
     func testRemovesFillers() {
         check("Um, I think we should, uh, ship it on Friday.", "I think we should ship it on Friday.")
-        check("So, um, yeah.", "So, yeah.")
+        // A filler between two commas takes both commas with it (so "should, uh, ship" reads cleanly).
+        check("So, um, yeah.", "So yeah.")
         check("Hmm. Let me think about it.", "Let me think about it.")
     }
 
