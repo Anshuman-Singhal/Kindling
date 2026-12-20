@@ -20,17 +20,17 @@ jobs:
       - name: Tests were not deleted or skipped
         run: scripts/check-test-count.sh test.log
 
-      - name: Build Ember.app
+      - name: Build Kindling.app
         run: scripts/bundle.sh
 
       - name: App launches and stays up
         run: |
-          dist/Ember.app/Contents/MacOS/Ember &
+          dist/Kindling.app/Contents/MacOS/Kindling &
           PID=$!
           sleep 5
-          if kill -0 "$PID" 2>/dev/null; then echo "Ember is running"; kill "$PID"; else echo "::error::Ember quit on launch"; exit 1; fi
+          if kill -0 "$PID" 2>/dev/null; then echo "Kindling is running"; kill "$PID"; else echo "::error::Kindling quit on launch"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Ember
-          path: dist/Ember.zip
+          name: Kindling
+          path: dist/Kindling.zip

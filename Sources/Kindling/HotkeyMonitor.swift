@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import EmberCore
+import KindlingCore
 
 /// Watches the keyboard system-wide for the dictation chord (Fn + left Control)
 /// and feeds a HotkeyMachine. Needs Accessibility access to see key events

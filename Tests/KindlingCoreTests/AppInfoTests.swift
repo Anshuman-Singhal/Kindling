@@ -1,9 +1,10 @@
 import XCTest
-@testable import EmberCore
+@testable import KindlingCore
 
 final class AppInfoTests: XCTestCase {
-    func testNameIsEmber() {
-        XCTAssertEqual(AppInfo.name, "Ember")
+    func testNamesAreSet() {
+        XCTAssertEqual(AppInfo.name, "Kindling")
+        XCTAssertEqual(AppInfo.petName, "Ember")
     }
 
     func testEveryStateHasAMenuTitle() {

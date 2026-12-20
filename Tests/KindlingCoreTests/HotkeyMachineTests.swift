@@ -1,5 +1,5 @@
 import XCTest
-@testable import EmberCore
+@testable import KindlingCore
 
 final class HotkeyMachineTests: XCTestCase {
     private func run(_ script: [(HotkeyMachine.Event, Double)]) -> [HotkeyMachine.Action] {

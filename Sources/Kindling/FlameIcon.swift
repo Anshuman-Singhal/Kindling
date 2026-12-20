@@ -1,7 +1,7 @@
 import AppKit
-import EmberCore
+import KindlingCore
 
-/// Draws Ember's flame for the menu bar. A placeholder until the pet artwork step.
+/// Draws Ember, the pet flame, for the menu bar. A placeholder until the pet artwork step.
 /// It is a template image, so macOS tints it for light and dark menu bars.
 enum FlameIcon {
     static func image(for state: EmberState) -> NSImage {

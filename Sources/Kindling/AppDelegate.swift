@@ -1,5 +1,5 @@
 import AppKit
-import EmberCore
+import KindlingCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {

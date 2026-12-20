@@ -1,15 +1,15 @@
-# Ember
+# Kindling
 
-A small, free, offline dictation app that lives in your Mac's menu bar, with a little flame for company.
+A small, free, offline dictation app that lives in your Mac's menu bar, with a little flame called Ember for company. Your words are its kindling.
 
-Hold **Fn + left Control** and talk, or double-tap them to start and tap again to stop. Ember turns your speech into clean, punctuated text on your own Mac and types it wherever your cursor is. Nothing leaves your computer.
+Hold **Fn + left Control** and talk, or double-tap them to start and tap again to stop. Kindling turns your speech into clean, punctuated text on your own Mac and types it wherever your cursor is. Nothing leaves your computer.
 
 > Work in progress. See the roadmap below.
 
 ## Roadmap
 
 - [x] Menu bar shell with Ember's flame
-- [ ] Hotkey: hold to talk, double-tap to toggle
+- [x] Hotkey: hold to talk, double-tap to toggle
 - [ ] Microphone recording, only while active
 - [ ] On-device speech to text (Parakeet, English)
 - [ ] Cleanup: remove ums, ahs and stutters
@@ -19,7 +19,8 @@ Hold **Fn + left Control** and talk, or double-tap them to start and tap again t
 - [ ] Ember's animations
 - [ ] Pet room: customize Ember with colors, accessories and trinkets
 - [ ] Battery, size and accuracy check
-- [ ] Optional: smarter cleanup with Apple's built-in on-device model (macOS 26, no download)
+- [ ] Smart cleanup with an on-device AI model: tidies wording and follows spoken corrections like "scratch that" or "actually, make it Tuesday"
+- [ ] Quick fallback for "scratch that" and "delete that" when the AI model is off
 - [ ] Optional: edit selected text by voice
 
 ## Build
@@ -28,10 +29,10 @@ Needs macOS 14+ on Apple silicon and a Swift toolchain.
 
 ```
 swift test
-scripts/bundle.sh   # makes dist/Ember.app
+scripts/bundle.sh   # makes dist/Kindling.app
 ```
 
-Or download `Ember.zip` from the latest CI run. The app is not notarized yet, so the first time, right-click Ember.app and choose Open.
+Or download `Kindling.zip` from the latest CI run. The app is not notarized yet, so the first time, right-click Kindling.app and choose Open.
 
 ## License
 

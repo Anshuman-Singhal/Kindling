@@ -1,6 +1,8 @@
 /// Basic facts about the app, kept in one place.
 public enum AppInfo {
-    public static let name = "Ember"
+    public static let name = "Kindling"
+    /// The flame that lives in the menu bar. Your words are its kindling.
+    public static let petName = "Ember"
     public static let version = "0.1.0"
 }
 
