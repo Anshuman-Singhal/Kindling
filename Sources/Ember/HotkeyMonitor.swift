@@ -1,0 +1,94 @@
+import AppKit
+import ApplicationServices
+import EmberCore
+
+/// Watches the keyboard system-wide for the dictation chord (Fn + left Control)
+/// and feeds a HotkeyMachine. Needs Accessibility access to see key events
+/// in other apps.
+@MainActor
+final class HotkeyMonitor {
+    /// Called with each action the machine decides on.
+    var onAction: ((HotkeyMachine.Action) -> Void)?
+
+    private var machine = HotkeyMachine()
+    private var monitors: [Any] = []
+    private var ticker: Timer?
+    private var fnDown = false
+    private var leftControlDown = false
+    private var chordDown = false
+
+    private static let fnKeyCode: UInt16 = 63
+    private static let leftControlKeyCode: UInt16 = 59
+    private static let escapeKeyCode: UInt16 = 53
+    /// Device-specific bit for the left Control key in the modifier flags.
+    private static let leftControlMask: UInt = 0x0000_0001
+
+    static var hasAccessibilityAccess: Bool { AXIsProcessTrusted() }
+
+    /// Shows the system prompt that sends the user to Accessibility settings.
+    static func askForAccessibilityAccess() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+    }
+
+    func start() {
+        stop()
+        let flags = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            MainActor.assumeIsolated { self?.flagsChanged(event) }
+        }
+        let keys = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.keyDown(event) }
+        }
+        monitors = [flags, keys].compactMap { $0 }
+    }
+
+    func stop() {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        ticker?.invalidate()
+        ticker = nil
+    }
+
+    private func flagsChanged(_ event: NSEvent) {
+        switch event.keyCode {
+        case Self.fnKeyCode:
+            fnDown = event.modifierFlags.contains(.function)
+        case Self.leftControlKeyCode:
+            leftControlDown = event.modifierFlags.rawValue & Self.leftControlMask != 0
+        default:
+            return
+        }
+        let nowDown = fnDown && leftControlDown
+        guard nowDown != chordDown else { return }
+        chordDown = nowDown
+        feed(nowDown ? .chordDown : .chordUp)
+    }
+
+    private func keyDown(_ event: NSEvent) {
+        feed(event.keyCode == Self.escapeKeyCode ? .escape : .otherKey)
+    }
+
+    private func feed(_ event: HotkeyMachine.Event) {
+        let actions = machine.handle(event, at: ProcessInfo.processInfo.systemUptime)
+        actions.forEach { onAction?($0) }
+        updateTicker()
+    }
+
+    /// Ticks only while the machine is waiting on time (deciding hold vs tap),
+    /// so the app does no work at all when idle.
+    private func updateTicker() {
+        let needsTime: Bool
+        switch machine.state {
+        case .pressed, .tapped: needsTime = true
+        default: needsTime = false
+        }
+        if needsTime, ticker == nil {
+            ticker = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.feed(.tick) }
+            }
+        } else if !needsTime {
+            ticker?.invalidate()
+            ticker = nil
+        }
+    }
+}
