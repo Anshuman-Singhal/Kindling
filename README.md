@@ -14,9 +14,13 @@ Hold **Fn + left Control** and talk, or double-tap them to start and tap again t
 - [ ] On-device speech to text (Parakeet, English)
 - [ ] Cleanup: remove ums, ahs and stutters
 - [ ] Paste at the cursor and restore the clipboard
+- [ ] Press Escape to cancel a recording
+- [ ] Personal word list: names and terms spelled your way
 - [ ] Ember's animations
 - [ ] Pet room: customize Ember with colors, accessories and trinkets
 - [ ] Battery, size and accuracy check
+- [ ] Optional: smarter cleanup with Apple's built-in on-device model (macOS 26, no download)
+- [ ] Optional: edit selected text by voice
 
 ## Build
 
