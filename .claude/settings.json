@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": ".claude/hooks/protect-tests.sh" }]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": ["Bash(git push --force:*)", "Bash(git push -f:*)"]
+  }
+}

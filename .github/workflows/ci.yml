@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Run tests
+        run: swift test 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
+
+      - name: Tests were not deleted or skipped
+        run: scripts/check-test-count.sh test.log
+
+      - name: Build Ember.app
+        run: scripts/bundle.sh
+
+      - name: App launches and stays up
+        run: |
+          dist/Ember.app/Contents/MacOS/Ember &
+          PID=$!
+          sleep 5
+          if kill -0 "$PID" 2>/dev/null; then echo "Ember is running"; kill "$PID"; else echo "::error::Ember quit on launch"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ember
+          path: dist/Ember.zip

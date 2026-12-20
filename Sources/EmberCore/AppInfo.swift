@@ -1,0 +1,20 @@
+/// Basic facts about the app, kept in one place.
+public enum AppInfo {
+    public static let name = "Ember"
+    public static let version = "0.1.0"
+}
+
+/// What Ember is doing right now. The menu bar icon and the pet react to this.
+public enum EmberState: Equatable, Sendable {
+    case idle
+    case listening
+    case transcribing
+
+    public var menuTitle: String {
+        switch self {
+        case .idle: return "Ember is resting"
+        case .listening: return "Listening…"
+        case .transcribing: return "Writing…"
+        }
+    }
+}
