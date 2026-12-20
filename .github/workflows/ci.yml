@@ -37,6 +37,20 @@ jobs:
           sleep 5
           if kill -0 "$PID" 2>/dev/null; then echo "Kindling is running"; kill "$PID"; else echo "::error::Kindling quit on launch"; exit 1; fi
 
+      - name: Screenshot the app
+        run: |
+          dist/Kindling.app/Contents/MacOS/Kindling --demo &
+          PID=$!
+          sleep 8
+          screencapture -x screenshot.png || true
+          kill "$PID" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: screenshot.png
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v4
         with:
           name: Kindling

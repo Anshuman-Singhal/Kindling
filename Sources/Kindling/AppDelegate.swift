@@ -68,7 +68,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        if !setupDone {
+        if CommandLine.arguments.contains("--demo") {
+            // Used by CI to take screenshots: show Ember, the room and the setup at once.
+            pet.settings.presence = .always
+            openRoom()
+            openSetup()
+            barPanel.show()
+        } else if !setupDone {
             openSetup()
         } else if !HotkeyMonitor.hasAccessibilityAccess {
             HotkeyMonitor.askForAccessibilityAccess()
