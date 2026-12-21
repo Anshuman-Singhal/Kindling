@@ -28,6 +28,12 @@ public enum CleanupSamples {
         public let name: String
         public let said: String
         public let expected: String
+
+        public init(name: String, said: String, expected: String) {
+            self.name = name
+            self.said = said
+            self.expected = expected
+        }
     }
 
     public static let thorough: [Sample] = [
