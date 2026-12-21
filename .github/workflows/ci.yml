@@ -35,7 +35,15 @@ jobs:
           dist/Kindling.app/Contents/MacOS/Kindling &
           PID=$!
           sleep 5
-          if kill -0 "$PID" 2>/dev/null; then echo "Kindling is running"; kill "$PID"; else echo "::error::Kindling quit on launch"; exit 1; fi
+          if ! kill -0 "$PID" 2>/dev/null; then echo "::error::Kindling quit on launch"; exit 1; fi
+          echo "Kindling is running"
+          # Idle cost: after startup settles, Kindling should use almost no CPU.
+          sleep 20
+          CPU=$(ps -o %cpu= -p "$PID" | tr -d ' ')
+          MEM=$(ps -o rss= -p "$PID" | tr -d ' ')
+          echo "idle CPU: ${CPU}%  memory: $((MEM / 1024)) MB"
+          kill "$PID"
+          awk -v c="$CPU" 'BEGIN { exit (c > 3.0) }' || { echo "::error::Kindling uses ${CPU}% CPU while idle"; exit 1; }
 
       - name: Screenshot the app
         run: |
