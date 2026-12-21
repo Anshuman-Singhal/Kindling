@@ -227,16 +227,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let (raw, pressReturn) = TextCleaner.takeSendCommand(heard)
                     var text = TextCleaner.clean(raw)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
-                    if smartCleanupOn, !raw.isEmpty, let smart = await AppleCleaner.clean(raw, style: style) {
+                    if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style),
+                       let smart = await AppleCleaner.clean(raw, style: style) {
                         text = smart
                     }
                     text = words.apply(to: text)
-                    if !text.isEmpty {
+                    if text.isEmpty && pressReturn {
+                        // Just "send it": send what's already typed.
+                        Paster.pressReturn(after: 0.1)
+                        Sounds.sent()
+                        pet.didPaste("")
+                    } else if !text.isEmpty {
                         lastText = text
                         lastClipItem.isHidden = false
                         if Paster.paste(pressReturn ? text : PasteText.prepare(text)) {
                             corrections.watch(pasted: text)
-                            if pressReturn { Paster.pressReturn(after: 0.25) }
+                            // A beat for the app to take the paste (chat apps read it a moment later).
+                            if pressReturn { Paster.pressReturn(after: 0.35) }
                         }
                         if pressReturn { Sounds.sent() } else { Sounds.done() }
                         history.add(text, seconds: clip.duration)
@@ -294,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             setupWindow?.setFrameTopLeftPoint(NSPoint(x: screen.minX + 540, y: screen.maxY - 20))
         }
         for level in [0.2, 0.5, 0.8, 0.4, 0.9, 0.6, 0.3, 0.7, 0.5] as [Float] { pet.push(level: level) }
-        pet.liveText = LiveText.display("So the plan for Saturday is a picnic by the lake, and everyone brings one snack to share")
+        pet.liveText = LiveText.display("So the plan for Saturday is a picnic by the lake. Everyone brings one snack to share, and Sam is bringing the speaker. We'll meet at the north entrance around eleven, and if it rains we'll move it to Sunday instead. Let me know if you can make it and whether you need a ride, because Priya has two extra seats in her car and can pick people up on the way")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.state = .listening }
     }
 
@@ -325,13 +332,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startLiveText() {
         liveTask?.cancel()
         liveTask = Task { [weak self] in
+            // Older audio is read once and kept; only the newest stretch is re-read.
+            var kept = ""
+            var keptUpTo = 0
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(LiveText.interval * 1_000_000_000))
                 guard let self else { return }
                 guard !Task.isCancelled, self.state == .listening, self.hotkeys.isLatched else { continue }
-                guard let window = LiveText.window(self.recorder.snapshot()) else { continue }
-                guard let heard = try? await self.transcriber.transcribe(window), !Task.isCancelled else { continue }
-                self.pet.liveText = LiveText.display(TextCleaner.clean(heard))
+                let samples = self.recorder.snapshot()
+                if let cut = LiveText.nextCommit(samples, committedUpTo: keptUpTo) {
+                    if let piece = try? await self.transcriber.transcribe(Array(samples[keptUpTo..<cut])) {
+                        kept += (kept.isEmpty ? "" : " ") + piece
+                    }
+                    keptUpTo = cut
+                }
+                let newest = Array(samples[keptUpTo...])
+                var heard = ""
+                if Double(newest.count) >= LiveText.minSeconds * AudioClip.sampleRate {
+                    guard let text = try? await self.transcriber.transcribe(newest) else { continue }
+                    heard = text
+                }
+                guard !Task.isCancelled, self.state == .listening else { continue }
+                let all = [kept, heard].filter { !$0.isEmpty }.joined(separator: " ")
+                self.pet.liveText = LiveText.display(TextCleaner.clean(all))
             }
         }
     }

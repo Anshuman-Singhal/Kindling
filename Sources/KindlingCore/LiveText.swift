@@ -18,10 +18,37 @@ public enum LiveText {
         return samples.count > keep ? Array(samples.suffix(keep)) : samples
     }
 
+    /// Once this much audio hasn't been locked in yet, lock in a stretch of it.
+    public static let commitAfterSeconds: Double = 25
+    /// The locked-in stretch ends at the quietest moment between these two marks,
+    /// so a word is never cut in half.
+    public static let commitWindow: ClosedRange<Double> = 12...22
+
+    /// Long dictations are read in pieces: older audio is transcribed once and kept,
+    /// and only the newest stretch is re-read on each refresh, so the cost stays flat.
+    /// Returns where the next kept piece should end, or nil if it's not time yet.
+    public static func nextCommit(_ samples: [Float], committedUpTo start: Int,
+                                  sampleRate: Double = AudioClip.sampleRate) -> Int? {
+        let pending = samples.count - start
+        guard pending > 0, Double(pending) > commitAfterSeconds * sampleRate else { return nil }
+        let frame = Int(0.1 * sampleRate)
+        let from = start + Int(commitWindow.lowerBound * sampleRate)
+        let to = min(samples.count - frame, start + Int(commitWindow.upperBound * sampleRate))
+        guard from < to else { return start + Int(commitWindow.upperBound * sampleRate) }
+        var best = from, bestEnergy = Float.greatestFiniteMagnitude
+        var i = from
+        while i <= to {
+            var energy: Float = 0
+            for s in samples[i..<(i + frame)] { energy += s * s }
+            if energy < bestEnergy { bestEnergy = energy; best = i }
+            i += frame / 2
+        }
+        return best + frame / 2
+    }
+
     /// The text to show: the newest words, cut at a word boundary, with "…" in front when cut.
-    public static func display(_ text: String, maxCharacters: Int = 90) -> String {
+    public static func display(_ text: String, maxCharacters: Int = 1500) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\n", with: " ")
         guard trimmed.count > maxCharacters else { return trimmed }
         var tail = String(trimmed.suffix(maxCharacters))
         if let space = tail.firstIndex(of: " ") {

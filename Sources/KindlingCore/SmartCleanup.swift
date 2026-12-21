@@ -7,15 +7,20 @@ public enum SmartCleanup {
     You clean up dictated text. The user spoke it aloud and it was transcribed.
     Return only the final text the user meant to write. No quotes, no comments.
     Rules:
-    - Follow spoken self-corrections. If the user says things like "actually", "wait", \
-    "no, I mean", "scratch that", "delete that last part", or "change X to Y", apply the \
-    change and remove the correction words.
+    - Follow spoken self-corrections: when the user takes something back with phrases like \
+    "scratch that", "delete that last part", "no, I mean", "make that Tuesday", \
+    "actually, no" or "wait, no", apply the change and remove the correction words.
+    - When "actually" or "wait" is just part of a normal sentence ("I actually liked it", \
+    "I can't wait to see you"), keep it and keep the sentence.
     - Remove filler words (um, uh, like, you know) and repeated words.
     - Fix punctuation and capitalization.
     - Format naturally: when the user lists several items ("first…, second…" or "one…, two…"), \
     write a numbered list, one item per line. Write amounts, prices, times, dates and \
     percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
+    - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
+    - Change as little as possible. Never rephrase, reorder or swap words for synonyms: \
+    "we're having two conversations" must stay "We're having two conversations".
     """
 
     /// The instructions plus the user's own writing style, if they set one.
@@ -67,6 +72,27 @@ public enum SmartCleanup {
         "Dictated text:\n\(transcript)"
     }
 
+    /// Words that mean the AI pass has real work to do. Without any of them, the
+    /// rules alone tidy the text, so your wording is never touched (and it's faster).
+    static let modelCues: Set<String> = ["actually", "wait", "scratch", "mean", "make", "change", "never", "nevermind",
+        "first", "firstly", "second", "secondly", "third", "bullet",
+        "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents", "o'clock", "pm", "am"]
+
+    /// Whether to run the AI cleanup at all for this dictation.
+    public static func needsModel(_ transcript: String, style: String = "") -> Bool {
+        if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        return WordErrorRate.words(transcript).contains { modelCues.contains($0) }
+    }
+
+    /// Words the model may legitimately drop or turn into digits and list numbers.
+    static let formatWords: Set<String> = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+        "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents",
+        "point", "and", "o'clock", "am", "pm", "a", "p", "m",
+        "first", "firstly", "second", "secondly", "third", "thirdly", "fourth", "fifth", "next", "finally",
+        "number", "bullet", "like", "so", "yeah", "basically", "literally"]
+
     /// Small models sometimes chat, answer the text, or invent things.
     /// Accept the model's result only if it still looks like an edit of what was said.
     public static func accept(input: String, output: String) -> Bool {
@@ -83,8 +109,65 @@ public enum SmartCleanup {
         if Double(outWords.count) > Double(inWords.count) * 1.2 + 3 { return false }
         // Most words in the result should come from what was said.
         let said = Set(inWords)
-        let new = outWords.filter { !said.contains($0) }.count
-        return outWords.isEmpty || Double(new) / Double(outWords.count) <= 0.34
+        // Digits are formatting ("five thousand dollars" → "$5,000"), not new words.
+        let new = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) }.count
+        if !outWords.isEmpty, Double(new) / Double(outWords.count) > 0.34 { return false }
+        // Nothing big may go missing. Small models like to summarize long dictations.
+        guard keepsEnough(inWords: inWords, outWords: outWords, input: input) else { return false }
+        // Unless you took something back, only tidy-ups are allowed: no rewording.
+        if !tookSomethingBack(inWords) {
+            return isTidyUp(inWords: inWords, outWords: outWords)
+        }
+        return true
+    }
+
+    static func tookSomethingBack(_ words: [String]) -> Bool {
+        let spoken = words.filter { !TextCleaner.fillers.contains($0) }
+        for i in spoken.indices {
+            for cue in correctionCues {
+                let parts = cue.split(separator: " ").map(String.init)
+                if i + parts.count <= spoken.count, Array(spoken[i..<(i + parts.count)]) == parts { return true }
+            }
+        }
+        return false
+    }
+
+    /// Keeps at least 85% of your words (formatting words aside) and adds almost none.
+    static func isTidyUp(inWords: [String], outWords: [String]) -> Bool {
+        let content = inWords.filter { !TextCleaner.fillers.contains($0) && !formatWords.contains($0) }
+        let outSet = Set(outWords)
+        if !content.isEmpty {
+            let kept = content.filter { outSet.contains($0) }.count
+            if Double(kept) / Double(content.count) < 0.85 { return false }
+        }
+        let said = Set(inWords)
+        let added = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) && !formatWords.contains($0) }.count
+        return outWords.isEmpty || Double(added) / Double(outWords.count) <= 0.12
+    }
+
+    /// Phrases that mean the speaker took something back, so a bigger cut is expected.
+    /// "actually" or "wait" alone doesn't count: people say those in normal sentences.
+    static let correctionCues = ["scratch that", "delete that", "strike that", "never mind", "nevermind",
+                                 "i mean", "make that", "change that", "actually no", "actually wait",
+                                 "wait no", "no wait"]
+
+    /// The result must keep at least 75% of what was said (fillers aside).
+    /// If the speaker took something back, anything before the last take-back
+    /// may go, but 75% of what came after it must stay. Short dictations are
+    /// exempt, since formatting ("five thousand dollars" → "$5,000") can shrink them a lot.
+    static func keepsEnough(inWords: [String], outWords: [String], input: String) -> Bool {
+        let spoken = inWords.filter { !TextCleaner.fillers.contains($0) }
+        guard spoken.count >= 12 else { return true }
+        var mustKeep = spoken.count
+        for i in spoken.indices {
+            for cue in correctionCues {
+                let parts = cue.split(separator: " ").map(String.init)
+                if i + parts.count <= spoken.count, Array(spoken[i..<(i + parts.count)]) == parts {
+                    mustKeep = spoken.count - (i + parts.count)
+                }
+            }
+        }
+        return Double(outWords.count) >= 0.75 * Double(mustKeep)
     }
 
     /// Strips quotes or a label the model may wrap its answer in.

@@ -7,6 +7,23 @@ import KindlingCore
 /// The model downloads once on first use, then loads from disk.
 public actor Transcriber {
     private var manager: AsrManager?
+    /// One transcription at a time. An actor lets a second call start while the
+    /// first is waiting on the model, and two runs sharing the model can mix up
+    /// their results. The live preview and the final pass would do exactly that.
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    private func takeTurn() async {
+        if busy {
+            await withCheckedContinuation { waiting.append($0) }
+        } else {
+            busy = true
+        }
+    }
+
+    private func endTurn() {
+        if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
+    }
 
     public init() {}
 
@@ -23,6 +40,8 @@ public actor Transcriber {
 
     public func transcribe(_ samples: [Float]) async throws -> String {
         try await prepare()
+        await takeTurn()
+        defer { endTurn() }
         guard let manager else { return "" }
         var decoderState = TdtDecoderState.make()
         let result = try await manager.transcribe(samples, decoderState: &decoderState)

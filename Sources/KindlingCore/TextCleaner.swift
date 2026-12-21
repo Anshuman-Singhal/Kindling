@@ -17,10 +17,29 @@ public enum TextCleaner {
     /// Spoken endings that mean "paste, then press Return".
     static let sendPhrases = ["send it", "send that", "press enter", "hit enter", "press return", "hit return"]
 
+    /// Said on their own, these just press Return (to send what's already typed).
+    /// "sent it" is a common mishearing, but only counts when it's all you said.
+    static let sendAlone: Set<String> = ["send", "sent", "send it", "sent it", "send this", "send that",
+                                          "send message", "send the message", "enter", "press enter",
+                                          "hit enter", "press return", "hit return", "send it now"]
+
     /// Takes a trailing "send it" off the end, and says whether it was there.
+    /// If "send it" is all you said, the text comes back empty with send = true.
     public static func takeSendCommand(_ raw: String) -> (text: String, send: Bool) {
         var t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = t.last, ".!?,".contains(last) { t.removeLast() }
+
+        // Just the command, maybe with a filler or "okay"/"and" in front.
+        let words = t.lowercased()
+            .components(separatedBy: CharacterSet.letters.inverted)
+            .filter { !$0.isEmpty && !fillers.contains($0) }
+        let lead: Set<String> = ["ok", "okay", "and", "then", "now", "please", "so"]
+        let core = words.drop(while: { lead.contains($0) }).joined(separator: " ")
+        if sendAlone.contains(core) { return ("", true) }
+
+        if t.lowercased().hasSuffix(" now"), t.lowercased().hasSuffix("send it now") {
+            t.removeLast(4)
+        }
         let lower = t.lowercased()
         for phrase in sendPhrases where lower.hasSuffix(phrase) {
             let start = t.index(t.endIndex, offsetBy: -phrase.count)

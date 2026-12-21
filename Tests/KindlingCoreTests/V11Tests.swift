@@ -9,6 +9,31 @@ final class SendCommandTests: XCTestCase {
         XCTAssertTrue(TextCleaner.takeSendCommand("on my way, press enter").send)
     }
 
+    func testRulesKeepActuallyInNormalSentences() {
+        XCTAssertEqual(TextCleaner.clean("I actually think the plan is great."), "I actually think the plan is great.")
+        XCTAssertEqual(TextCleaner.clean("Wait until Friday, then call me."), "Wait until Friday, then call me.")
+        XCTAssertEqual(TextCleaner.clean("Let's do Monday. Actually, scratch that, let's do Tuesday."), "Let's do Tuesday.")
+    }
+
+    func testSendItOnItsOwnJustPressesReturn() {
+        for spoken in ["Send it.", "send it", "Sent it.", "Okay, send it.", "Um, send.", "And send it now.", "Press enter."] {
+            let r = TextCleaner.takeSendCommand(spoken)
+            XCTAssertTrue(r.send, spoken)
+            XCTAssertEqual(r.text, "", spoken)
+        }
+    }
+
+    func testSendItNowAtTheEnd() {
+        let r = TextCleaner.takeSendCommand("See you there, send it now.")
+        XCTAssertTrue(r.send)
+        XCTAssertEqual(r.text, "See you there")
+    }
+
+    func testSentItInASentenceIsNotACommand() {
+        XCTAssertFalse(TextCleaner.takeSendCommand("I already sent it.").send)
+        XCTAssertFalse(TextCleaner.takeSendCommand("Did you send?").send)
+    }
+
     func testOnlyAWholePhraseAtTheEnd() {
         XCTAssertFalse(TextCleaner.takeSendCommand("Please send it to Maya tomorrow.").send)
         XCTAssertFalse(TextCleaner.takeSendCommand("Watch the plane descend it").send)
