@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let stateItem = NSMenuItem(title: EmberState.preparing.menuTitle, action: nil, keyEquivalent: "")
     private let accessItem = NSMenuItem(title: "Allow Keyboard Access…", action: #selector(askForAccess), keyEquivalent: "")
     private let lastClipItem = NSMenuItem(title: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
-    private let smartItem = NSMenuItem(title: "Smart Cleanup", action: #selector(toggleSmart), keyEquivalent: "")
     private let snoozeItem = NSMenuItem(title: "Snooze Ember", action: nil, keyEquivalent: "")
 
     private let hotkeys = HotkeyMonitor()
@@ -31,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var showingUpdatedNotice = false
     private let history = HistoryStore()
     private var historyWindow: NSWindow?
+    private var settingsWindow: NSWindow?
+    /// Words read from the screen when you started talking, for Screen Words.
+    private var screenTask: Task<String, Never>?
     private var statsWindow: NSWindow?
     /// Text that was selected when you started talking, for Edit Mode.
     private var selectionAtStart: String?
@@ -39,25 +41,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var recordingConfirmed = false
     /// Set when the live text heard "send it" and ended the dictation itself.
     private var sendArmed = false
-    private let liveItem = NSMenuItem(title: "Live Text in Double-Tap Mode", action: #selector(toggleLive), keyEquivalent: "")
     private var liveTextOn: Bool {
         get { UserDefaults.standard.object(forKey: "liveText") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "liveText") }
     }
-    private let matchAppItem = NSMenuItem(title: "Match the App You're In", action: #selector(toggleMatchApp), keyEquivalent: "")
-    private let fullScreenItem = NSMenuItem(title: "Hide Ember in Full Screen", action: #selector(toggleFullScreenHide), keyEquivalent: "")
     private var matchAppOn: Bool {
         get { UserDefaults.standard.object(forKey: "matchApp") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "matchApp") }
     }
-    private let soundsItem = NSMenuItem(title: "Sounds", action: #selector(toggleSounds), keyEquivalent: "")
-    private let editItem = NSMenuItem(title: "Edit Selected Text by Voice", action: #selector(toggleEdit), keyEquivalent: "")
-    private let autoUpdateItem = NSMenuItem(title: "Install Updates Automatically", action: #selector(toggleAutoUpdate), keyEquivalent: "")
     private var editModeOn: Bool {
         get { UserDefaults.standard.object(forKey: "editMode") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "editMode") }
     }
-    private let learnItem = NSMenuItem(title: "Learn My Corrections", action: #selector(toggleLearn), keyEquivalent: "")
     private var roomWindow: NSWindow?
     private var setupWindow: NSWindow?
     private var wordsWindow: NSWindow?
@@ -160,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.toolTip = "\(AppInfo.name): hold Fn + left Control to dictate"
+        statusItem.button?.toolTip = "\(AppInfo.name): hold Fn + left Control (or Ctrl + Windows key) to dictate"
 
         let menu = NSMenu()
         let stats = NSMenuItem()
@@ -178,35 +173,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(lastClipItem)
         menu.addItem(.separator())
 
-        menu.addItem(item("Ember's Room…", #selector(openRoom), key: ","))
-        menu.addItem(item("Personal Words & Style…", #selector(openWords)))
         menu.addItem(item("Stats…", #selector(openStats)))
         menu.addItem(item("History…", #selector(openHistory)))
+        menu.addItem(item("Ember's Room…", #selector(openRoom)))
+        menu.addItem(item("Personal Words & Style…", #selector(openWords)))
         let snoozeMenu = NSMenu()
         snoozeMenu.addItem(item("For 1 Hour", #selector(snoozeHour)))
         snoozeMenu.addItem(item("Until Tomorrow", #selector(snoozeTomorrow)))
         snoozeMenu.addItem(item("Wake Ember", #selector(wakeEmber)))
         snoozeItem.submenu = snoozeMenu
         menu.addItem(snoozeItem)
-        smartItem.target = self
-        menu.addItem(smartItem)
-        learnItem.target = self
-        learnItem.toolTip = "When you fix a word Kindling typed, offer to add it to your personal words"
-        menu.addItem(learnItem)
-        editItem.target = self
-        editItem.toolTip = "Select text, hold the keys and say something like “make this friendlier”"
-        menu.addItem(editItem)
-        liveItem.target = self
-        liveItem.toolTip = "Show your words at the bottom of the screen as you talk, when you double-tap to dictate"
-        menu.addItem(liveItem)
-        matchAppItem.target = self
-        matchAppItem.toolTip = "Terminal: no capital or period. Chat apps: no period on one sentence. Code editors: no period on short phrases."
-        menu.addItem(matchAppItem)
-        fullScreenItem.target = self
-        fullScreenItem.toolTip = "Ember steps aside while a movie, game or slides fill the screen"
-        menu.addItem(fullScreenItem)
-        soundsItem.target = self
-        menu.addItem(soundsItem)
+        menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(.separator())
 
         menu.addItem(item("Setup Guide…", #selector(openSetup)))
@@ -215,8 +192,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateView.frame = NSRect(x: 0, y: 0, width: 280, height: 54)
         updateItem.view = updateView
         menu.addItem(updateItem)
-        autoUpdateItem.target = self
-        menu.addItem(autoUpdateItem)
         let about = NSMenuItem(title: "\(AppInfo.name) \(AppInfo.version)", action: nil, keyEquivalent: "")
         about.isEnabled = false
         menu.addItem(about)
@@ -255,6 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 selectionAtStart = editModeOn ? Self.selectedText() : nil
                 pet.resetLevels()
                 try recorder.start()
+                startReadingScreen()
                 recordingConfirmed = false
                 pet.liveText = ""
                 state = .listening
@@ -265,6 +241,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .finishRecording:
             stopLiveText()
             let clip = recorder.stop()
+            let screenRead = screenTask
+            screenTask = nil
             guard !clip.isTooShort else { pet.liveText = ""; pet.sendCue = .none; sendArmed = false; state = .idle; return }
             state = .transcribing
             Task {
@@ -284,7 +262,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         return
                     }
 
-                    let (raw, saidSend) = TextCleaner.takeSendCommand(heard)
+                    let (heardText, saidSend) = TextCleaner.takeSendCommand(heard)
+                    // Screen Words: names and terms spelled the way they are on your screen.
+                    let screenTerms = ScreenReader.terms(from: await screenRead?.value ?? "")
+                    let protected = Set(words.entries.flatMap { $0.heard.lowercased().split(separator: " ").map(String.init) })
+                    let screenFix: (String) -> String = { text in
+                        ScreenWords.apply(to: text, terms: screenTerms, protected: protected, isCommon: { ScreenReader.isCommon($0) })
+                    }
+                    let raw = screenFix(heardText)
                     let pressReturn = saidSend || sendArmed
                     sendArmed = false
                     let thorough = UserDefaults.standard.string(forKey: "cleanupLevel") == "thorough"
@@ -297,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                        let smart = await AppleCleaner.clean(raw, style: style, context: context, thorough: thorough) {
                         text = smart
                     }
-                    text = context.adapt(words.apply(to: text))
+                    text = context.adapt(words.apply(to: screenFix(text)))
                     if text.isEmpty && pressReturn {
                         // Just "send it": send what's already typed.
                         Paster.pressReturn(after: 0.1)
@@ -341,6 +326,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 state = .idle
             }
         case .cancelRecording:
+            screenTask?.cancel()
+            screenTask = nil
             stopLiveText()
             _ = recorder.stop()
             if recordingConfirmed { Sounds.cancelled() }
@@ -404,14 +391,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let date = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
                 self.history.add(String(repeating: sample, count: repeats), seconds: Double(repeats) * 3.2, date: date)
             }
-            // Show the setup guide's last step on the left, Stats on the right.
-            self.setup.step = 5
+            // Show the setup guide's keyboard step on the left, Settings on the right.
+            self.setup.step = 2
             if let screen = NSScreen.main?.visibleFrame {
                 self.setupWindow?.setFrameTopLeftPoint(NSPoint(x: screen.minX + 20, y: screen.maxY - 10))
             }
-            self.openStats()
+            self.openSettings()
             if let screen = NSScreen.main?.visibleFrame {
-                self.statsWindow?.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 660, y: screen.maxY - 10))
+                self.settingsWindow?.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 520, y: screen.maxY - 10))
             }
         }
     }
@@ -423,6 +410,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             roomWindow = makeWindow(title: "Ember's Room", view: RoomView(model: pet, history: history))
         }
         present(roomWindow)
+    }
+
+    @objc private func openSettings() {
+        if settingsWindow == nil { settingsWindow = makeWindow(title: "Kindling Settings", view: SettingsView(model: pet)) }
+        present(settingsWindow)
     }
 
     @objc private func openWords() {
@@ -480,14 +472,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Reads the words around you in the background while you talk. Nothing is kept
+    /// after this dictation. Skips Kindling's own windows, password fields and password managers.
+    private func startReadingScreen() {
+        screenTask = nil
+        guard ScreenReader.isOn, let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        let bundleID = app.bundleIdentifier, pid = app.processIdentifier
+        screenTask = Task.detached(priority: .userInitiated) {
+            ScreenReader.readText(frontApp: bundleID, pid: pid)
+        }
+    }
+
     private func stopLiveText() {
         liveTask?.cancel()
         liveTask = nil
     }
 
-    @objc private func toggleLive() { liveTextOn.toggle(); render() }
-    @objc private func toggleMatchApp() { matchAppOn.toggle(); render() }
-    @objc private func toggleFullScreenHide() { pet.settings.hideInFullScreen.toggle(); render(); updatePresence() }
 
     // MARK: Cards
 
@@ -631,9 +632,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .available = updater.phase { updater.install() } else { updater.check(quietly: false) }
     }
 
-    @objc private func toggleAutoUpdate() { updater.autoInstall.toggle(); render() }
-    @objc private func toggleSounds() { Sounds.isOn.toggle(); render() }
-    @objc private func toggleEdit() { editModeOn.toggle(); render() }
 
     /// The text currently selected in the app you're typing in, if it shares it.
     private static func selectedText() -> String? {
@@ -683,17 +681,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func snoozeTomorrow() { pet.snoozeUntilTomorrow() }
     @objc private func wakeEmber() { pet.wake() }
 
-    @objc private func toggleLearn() {
-        corrections.isOn.toggle()
-        if !corrections.isOn { corrections.stop() }
-        render()
-    }
-
-    @objc private func toggleSmart() {
-        smartCleanupOn.toggle()
-        render()
-    }
-
     @objc private func copyLast() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(lastText, forType: .string)
@@ -724,24 +711,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.button?.image = FlameIcon.image(for: state)
         stateItem.title = pet.modelError != nil ? "Speech model didn't download. Open Setup Guide to retry" : state.menuTitle
         accessItem.isHidden = HotkeyMonitor.hasAccessibilityAccess
-        learnItem.state = corrections.isOn ? .on : .off
-        soundsItem.state = Sounds.isOn ? .on : .off
-        liveItem.state = liveTextOn ? .on : .off
-        matchAppItem.state = matchAppOn ? .on : .off
-        fullScreenItem.state = pet.settings.hideInFullScreen ? .on : .off
-        editItem.state = editModeOn ? .on : .off
-        autoUpdateItem.state = updater.autoInstall ? .on : .off
         let snoozed = pet.settings.isSnoozed(at: Date())
         snoozeItem.title = snoozed ? "Ember is snoozing" : "Snooze Ember"
-        switch AppleCleaner.status {
-        case .available:
-            smartItem.title = "Smart Cleanup (follows \"scratch that\", \"actually…\")"
-            smartItem.isEnabled = true
-            smartItem.state = smartCleanupOn ? .on : .off
-        case .unavailable(let reason):
-            smartItem.title = "Smart Cleanup: \(reason)"
-            smartItem.isEnabled = false
-            smartItem.state = .off
-        }
     }
 }

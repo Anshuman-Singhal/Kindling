@@ -233,6 +233,9 @@ struct SetupView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            Text("Using a Windows keyboard? Use the two keys in the same bottom-left spot: ctrl + the Windows key.")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 4) {
                 Text("Emoji picker opens when you press fn?").foregroundStyle(.secondary)
                 Button("Change it in Keyboard settings") { SetupModel.openSettings("com.apple.Keyboard-Settings.extension") }
