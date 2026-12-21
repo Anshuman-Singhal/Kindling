@@ -14,6 +14,26 @@ public enum TextCleaner {
 
     static let undoPhrases = ["scratch that", "delete that last part", "delete that", "strike that"]
 
+    /// Spoken endings that mean "paste, then press Return".
+    static let sendPhrases = ["send it", "send that", "press enter", "hit enter", "press return", "hit return"]
+
+    /// Takes a trailing "send it" off the end, and says whether it was there.
+    public static func takeSendCommand(_ raw: String) -> (text: String, send: Bool) {
+        var t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while let last = t.last, ".!?,".contains(last) { t.removeLast() }
+        let lower = t.lowercased()
+        for phrase in sendPhrases where lower.hasSuffix(phrase) {
+            let start = t.index(t.endIndex, offsetBy: -phrase.count)
+            // Only a whole phrase at the end counts ("descend it" doesn't).
+            if start == t.startIndex || !t[t.index(before: start)].isLetter {
+                var rest = String(t[..<start]).trimmingCharacters(in: .whitespaces)
+                while let last = rest.last, ",".contains(last) { rest.removeLast() }
+                return (rest, true)
+            }
+        }
+        return (raw, false)
+    }
+
     public static func clean(_ raw: String) -> String {
         var text = raw
         text = applyLineBreaks(text)

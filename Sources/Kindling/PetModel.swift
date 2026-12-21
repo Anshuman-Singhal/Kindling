@@ -10,6 +10,8 @@ final class PetModel: ObservableObject {
     }
     @Published var state: EmberState = .preparing { didSet { lastActivity = Date() } }
     /// Recent loudness values, newest last, for the listening bar.
+    /// Words so far while dictating in double-tap mode. Empty otherwise.
+    @Published var liveText = ""
     @Published private(set) var levels: [Float] = Array(repeating: 0, count: 9)
     @Published private(set) var lastPaste: Date?
     private(set) var lastActivity = Date()

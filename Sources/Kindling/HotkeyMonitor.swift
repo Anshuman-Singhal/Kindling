@@ -9,6 +9,16 @@ import KindlingCore
 final class HotkeyMonitor {
     /// Called with each action the machine decides on.
     var onAction: ((HotkeyMachine.Action) -> Void)?
+    /// Called once a press turns out to be real dictation: true for double-tap mode, false for hold.
+    var onConfirmed: ((_ latched: Bool) -> Void)?
+
+    /// True while dictating in double-tap mode.
+    var isLatched: Bool {
+        switch machine.state {
+        case .latchPressed, .latched: return true
+        default: return false
+        }
+    }
 
     private var machine = HotkeyMachine()
     private var monitors: [Any] = []
@@ -69,8 +79,16 @@ final class HotkeyMonitor {
     }
 
     private func feed(_ event: HotkeyMachine.Event) {
+        let before = machine.state
         let actions = machine.handle(event, at: ProcessInfo.processInfo.systemUptime)
         actions.forEach { onAction?($0) }
+        switch (before, machine.state) {
+        case (.holding, .holding), (.latchPressed, .latchPressed), (.latched, .latched), (.latchPressed, .latched):
+            break
+        case (_, .holding): onConfirmed?(false)
+        case (_, .latchPressed): onConfirmed?(true)
+        default: break
+        }
         updateTicker()
     }
 

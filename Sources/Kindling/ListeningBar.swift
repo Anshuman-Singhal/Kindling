@@ -7,9 +7,30 @@ struct ListeningBar: View {
     @ObservedObject var model: PetModel
 
     var body: some View {
+        VStack(spacing: 6) {
+            if !model.liveText.isEmpty {
+                Text(model.liveText)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(model.state == .transcribing ? 0.6 : 0.95))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.black.opacity(0.78)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                    .frame(maxWidth: 540)
+                    .transition(.opacity)
+            }
+            bar
+        }
+        .animation(.easeOut(duration: 0.15), value: model.liveText)
+        .frame(width: 560, height: 84, alignment: .bottom)
+    }
+
+    private var bar: some View {
         let ramp = EmberColors.ramp(model.settings.palette)
         let inner = Color(hex: ramp.c), outer = Color(hex: ramp.b)
-        HStack(spacing: 3) {
+        return HStack(spacing: 3) {
             if model.state == .transcribing {
                 TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
                     let t = ctx.date.timeIntervalSinceReferenceDate

@@ -12,8 +12,56 @@ public enum SmartCleanup {
     change and remove the correction words.
     - Remove filler words (um, uh, like, you know) and repeated words.
     - Fix punctuation and capitalization.
+    - Format naturally: when the user lists several items ("first…, second…" or "one…, two…"), \
+    write a numbered list, one item per line. Write amounts, prices, times, dates and \
+    percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
     """
+
+    /// The instructions plus the user's own writing style, if they set one.
+    public static func instructions(style: String) -> String {
+        let s = style.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return instructions }
+        return instructions + "\n- Follow the user's writing style: \(s.prefix(400))"
+    }
+
+    // MARK: Edit Mode
+
+    /// Words that start a spoken edit instruction ("make this friendlier").
+    static let editVerbs: Set<String> = ["make", "change", "rewrite", "fix", "translate", "shorten", "summarize",
+        "summarise", "turn", "add", "remove", "replace", "convert", "format", "expand", "simplify", "correct",
+        "delete", "put", "reword", "rephrase", "improve", "polish", "edit", "capitalize", "lowercase", "uppercase"]
+
+    /// Selected text plus a spoken instruction counts as an edit only when the
+    /// instruction sounds like one; otherwise the words just replace the selection.
+    public static func isEditInstruction(_ spoken: String) -> Bool {
+        var words = WordErrorRate.words(spoken)
+        while let first = words.first, ["please", "can", "could", "you", "um", "uh", "okay", "ok", "now"].contains(first) {
+            words.removeFirst()
+        }
+        guard let first = words.first, words.count <= 30 else { return false }
+        return editVerbs.contains(first)
+    }
+
+    public static let editInstructions = """
+    You edit text for the user. Apply their spoken instruction to the text.
+    Return only the edited text: no quotes, no labels, no comments.
+    Keep everything the instruction doesn't ask you to change.
+    """
+
+    public static func editPrompt(text: String, instruction: String) -> String {
+        "Instruction: \(instruction)\n\nText:\n\(text)"
+    }
+
+    /// An edit can change a lot, but it must not chat or explode in length.
+    public static func acceptEdit(original: String, output: String) -> Bool {
+        let out = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !out.isEmpty else { return false }
+        let lower = out.lowercased()
+        let chatty = ["here is", "here's the", "sure,", "sure!", "certainly", "i can't", "i cannot", "as an ai", "instruction:"]
+        if chatty.contains(where: { lower.hasPrefix($0) }) { return false }
+        return out.count <= original.count * 4 + 400
+    }
 
     public static func prompt(for transcript: String) -> String {
         "Dictated text:\n\(transcript)"

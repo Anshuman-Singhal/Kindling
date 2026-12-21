@@ -4,6 +4,7 @@ import KindlingCore
 /// Edit your personal word list.
 struct WordsView: View {
     @AppStorage("wordList") private var text = "# One per line. Examples:\n# Anshuman\n# cooper net -> Kubernetes\n"
+    @AppStorage("writingStyle") private var style = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,8 +16,15 @@ struct WordsView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.15)))
             Text("\(WordList(text: text).entries.count) words. Changes apply to your next dictation.")
                 .font(.caption).foregroundStyle(.secondary)
+            Divider().padding(.vertical, 4)
+            Text("Writing Style").font(.title3.weight(.semibold))
+            Text("A short note Smart Cleanup always follows, like “casual, no exclamation marks” or “British spelling”.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            TextField("Optional", text: $style, axis: .vertical)
+                .lineLimit(2...4)
+                .textFieldStyle(.roundedBorder)
         }
         .padding(22)
-        .frame(width: 420, height: 400)
+        .frame(width: 420, height: 560)
     }
 }

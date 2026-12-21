@@ -132,7 +132,9 @@ final class BarPanelController {
     let panel: FloatingPanel
 
     init(model: PetModel) {
-        let size = NSSize(width: 100, height: 40)
+        // Wide enough for the live text above the bar; the empty part is
+        // transparent and lets clicks through.
+        let size = NSSize(width: 560, height: 84)
         panel = FloatingPanel(size: size, clickThrough: true)
         let view = NSHostingView(rootView: ListeningBar(model: model))
         view.frame = NSRect(origin: .zero, size: size)
