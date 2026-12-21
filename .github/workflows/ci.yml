@@ -50,6 +50,15 @@ jobs:
           codesign --verify "$RUNNER_TEMP/dmg/Kindling.app"
           hdiutil detach "$RUNNER_TEMP/dmg"
           echo "disk image OK"
+          # Show the installer window and print a small picture of it into the log.
+          open dist/Kindling.dmg
+          sleep 8
+          screencapture -x dmg.png || true
+          if [ -f dmg.png ]; then
+            sips -Z 1000 -s format jpeg -s formatOptions 60 dmg.png --out dmg-small.jpg >/dev/null
+            echo "DMG-BEGIN"; base64 -i dmg-small.jpg | fold -w 1000; echo "DMG-END"
+          fi
+          hdiutil detach /Volumes/Kindling -force || true
 
       - name: App launches and stays up
         run: |
