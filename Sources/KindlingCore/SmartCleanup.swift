@@ -7,9 +7,11 @@ public enum SmartCleanup {
     You clean up dictated text. The user spoke it aloud and it was transcribed.
     Return only the final text the user meant to write. No quotes, no comments.
     Rules:
-    - Follow spoken self-corrections. If the user says things like "actually", "wait", \
-    "no, I mean", "scratch that", "delete that last part", or "change X to Y", apply the \
-    change and remove the correction words.
+    - Follow spoken self-corrections: when the user takes something back with phrases like \
+    "scratch that", "delete that last part", "no, I mean", "make that Tuesday", \
+    "actually, no" or "wait, no", apply the change and remove the correction words.
+    - When "actually" or "wait" is just part of a normal sentence ("I actually liked it", \
+    "I can't wait to see you"), keep it and keep the sentence.
     - Remove filler words (um, uh, like, you know) and repeated words.
     - Fix punctuation and capitalization.
     - Format naturally: when the user lists several items ("first…, second…" or "one…, two…"), \
@@ -84,27 +86,36 @@ public enum SmartCleanup {
         if Double(outWords.count) > Double(inWords.count) * 1.2 + 3 { return false }
         // Most words in the result should come from what was said.
         let said = Set(inWords)
-        let new = outWords.filter { !said.contains($0) }.count
+        // Digits are formatting ("five thousand dollars" → "$5,000"), not new words.
+        let new = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) }.count
         if !outWords.isEmpty, Double(new) / Double(outWords.count) > 0.34 { return false }
         // Nothing big may go missing. Small models like to summarize long dictations.
         return keepsEnough(inWords: inWords, outWords: outWords, input: input)
     }
 
     /// Phrases that mean the speaker took something back, so a bigger cut is expected.
-    static let correctionCues = ["actually", "wait", "scratch that", "delete that", "strike that",
-                                 "i mean", "make that", "change that", "never mind", "nevermind"]
+    /// "actually" or "wait" alone doesn't count: people say those in normal sentences.
+    static let correctionCues = ["scratch that", "delete that", "strike that", "never mind", "nevermind",
+                                 "i mean", "make that", "change that", "actually no", "actually wait",
+                                 "wait no", "no wait"]
 
-    /// The result must keep most of what was said (fillers aside): 75% of the
-    /// words normally, 45% when the speaker corrected themselves. Short
-    /// dictations are exempt, since formatting ("five thousand dollars" → "$5,000")
-    /// can shrink them a lot.
+    /// The result must keep at least 75% of what was said (fillers aside).
+    /// If the speaker took something back, anything before the last take-back
+    /// may go, but 75% of what came after it must stay. Short dictations are
+    /// exempt, since formatting ("five thousand dollars" → "$5,000") can shrink them a lot.
     static func keepsEnough(inWords: [String], outWords: [String], input: String) -> Bool {
         let spoken = inWords.filter { !TextCleaner.fillers.contains($0) }
         guard spoken.count >= 12 else { return true }
-        let lower = input.lowercased()
-        let corrected = correctionCues.contains { lower.contains($0) }
-        let keep = corrected ? 0.45 : 0.75
-        return Double(outWords.count) >= keep * Double(spoken.count)
+        var mustKeep = spoken.count
+        for i in spoken.indices {
+            for cue in correctionCues {
+                let parts = cue.split(separator: " ").map(String.init)
+                if i + parts.count <= spoken.count, Array(spoken[i..<(i + parts.count)]) == parts {
+                    mustKeep = spoken.count - (i + parts.count)
+                }
+            }
+        }
+        return Double(outWords.count) >= 0.75 * Double(mustKeep)
     }
 
     /// Strips quotes or a label the model may wrap its answer in.

@@ -30,6 +30,12 @@ final class SmartCleanupTests: XCTestCase {
         XCTAssertTrue(SmartCleanup.accept(input: said, output: "Tell the team the launch is Tuesday."))
     }
 
+    func testActuallyInANormalSentenceProtectsNothing() {
+        let said = "I actually loved the movie last night. The ending was great and the music was even better, so we should all go again on Friday."
+        XCTAssertFalse(SmartCleanup.accept(input: said, output: "The ending was great."))
+        XCTAssertTrue(SmartCleanup.accept(input: said, output: said))
+    }
+
     func testShortDictationsCanShrinkWithFormatting() {
         XCTAssertTrue(SmartCleanup.accept(input: "it costs five thousand dollars", output: "It costs $5,000."))
     }
