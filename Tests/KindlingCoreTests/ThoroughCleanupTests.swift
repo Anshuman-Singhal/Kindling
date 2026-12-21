@@ -45,4 +45,16 @@ final class ThoroughCleanupTests: XCTestCase {
         let tidy = "I haven't gotten a chance to look at the council's list of decisions or the document. Start looking over this."
         XCTAssertTrue(SmartCleanup.accept(input: said, output: tidy, thorough: true))
     }
+
+    /// Both levels follow spoken corrections; Thorough's filler rule must not undo that.
+    func testCorrectionsWorkAtBothLevels() {
+        for thorough in [false, true] {
+            let rules = SmartCleanup.instructions(style: "", thorough: thorough)
+            XCTAssertTrue(rules.contains("Follow spoken self-corrections"))
+            XCTAssertFalse(rules.contains("\"actually, make it Tuesday\")"))
+            XCTAssertTrue(SmartCleanup.needsModel("let's meet Monday, actually make it Tuesday", thorough: thorough))
+            XCTAssertTrue(SmartCleanup.accept(input: "let's meet Monday, actually make it Tuesday",
+                                              output: "Let's meet Tuesday.", thorough: thorough))
+        }
+    }
 }

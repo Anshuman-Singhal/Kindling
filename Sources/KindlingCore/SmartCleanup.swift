@@ -37,7 +37,8 @@ public enum SmartCleanup {
     "actually", "just", "really", "honestly", "kind of", "sort of", "basically", "literally", \
     "go ahead and", "I guess" and "I feel like", when they are only filler: "I haven't actually \
     gotten a chance" becomes "I haven't gotten a chance". Keep them when they carry meaning \
-    ("what kind of car", "I like it", "actually, make it Tuesday").
+    ("what kind of car", "I like it", "it actually worked this time"). A correction like \
+    "Monday, actually make it Tuesday" is still applied as a correction: write "Tuesday".
     - Fix verbal slips so the text says what the user clearly meant: doubled or misplaced words, \
     false starts, tangled phrasing and broken grammar. For example "work with me through this by \
     starting by explaining everything" becomes "work through this with me, starting by explaining \
