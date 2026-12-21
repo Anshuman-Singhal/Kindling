@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var showingUpdatedNotice = false
     private let history = HistoryStore()
     private var historyWindow: NSWindow?
+    private var statsWindow: NSWindow?
     /// Text that was selected when you started talking, for Edit Mode.
     private var selectionAtStart: String?
     private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(updateClicked), keyEquivalent: "")
@@ -42,6 +43,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var liveTextOn: Bool {
         get { UserDefaults.standard.object(forKey: "liveText") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "liveText") }
+    }
+    private let matchAppItem = NSMenuItem(title: "Match the App You're In", action: #selector(toggleMatchApp), keyEquivalent: "")
+    private let fullScreenItem = NSMenuItem(title: "Hide Ember in Full Screen", action: #selector(toggleFullScreenHide), keyEquivalent: "")
+    private var matchAppOn: Bool {
+        get { UserDefaults.standard.object(forKey: "matchApp") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "matchApp") }
     }
     private let soundsItem = NSMenuItem(title: "Sounds", action: #selector(toggleSounds), keyEquivalent: "")
     private let editItem = NSMenuItem(title: "Edit Selected Text by Voice", action: #selector(toggleEdit), keyEquivalent: "")
@@ -105,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.onChange = { [weak self] in self?.render(); self?.showUpdateProgress() }
         fullScreen.onChange = { [weak self] in self?.updatePresence() }
         fullScreen.start()
+        if !CommandLine.arguments.contains("--demo") { registerWithSpotlight() }
         if !CommandLine.arguments.contains("--demo") {
             updater.start(canInstallNow: { [weak self] in self?.state == .idle })
         }
@@ -160,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(item("Ember's Room…", #selector(openRoom), key: ","))
         menu.addItem(item("Personal Words & Style…", #selector(openWords)))
+        menu.addItem(item("Stats…", #selector(openStats)))
         menu.addItem(item("History…", #selector(openHistory)))
         let snoozeMenu = NSMenu()
         snoozeMenu.addItem(item("For 1 Hour", #selector(snoozeHour)))
@@ -178,6 +187,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         liveItem.target = self
         liveItem.toolTip = "Show your words at the bottom of the screen as you talk, when you double-tap to dictate"
         menu.addItem(liveItem)
+        matchAppItem.target = self
+        matchAppItem.toolTip = "Terminal: no capital or period. Chat apps: no period on one sentence. Code editors: no period on short phrases."
+        menu.addItem(matchAppItem)
+        fullScreenItem.target = self
+        fullScreenItem.toolTip = "Ember steps aside while a movie, game or slides fill the screen"
+        menu.addItem(fullScreenItem)
         soundsItem.target = self
         menu.addItem(soundsItem)
         menu.addItem(.separator())
@@ -251,11 +266,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     sendArmed = false
                     var text = TextCleaner.clean(raw)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
+                    // The app you're typing in, so the text can match it.
+                    let context = matchAppOn
+                        ? AppContext.kind(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) : .other
                     if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style),
-                       let smart = await AppleCleaner.clean(raw, style: style) {
+                       let smart = await AppleCleaner.clean(raw, style: style, context: context) {
                         text = smart
                     }
-                    text = words.apply(to: text)
+                    text = context.adapt(words.apply(to: text))
                     if text.isEmpty && pressReturn {
                         // Just "send it": send what's already typed.
                         Paster.pressReturn(after: 0.1)
@@ -316,8 +334,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dictating = busy || now < lingerUntil
 
         if pet.settings.showListeningBar && busy { barPanel.show() } else { barPanel.hide() }
+        if pet.settings.hideInFullScreen { fullScreen.recheck(quietly: true) }
         let stepAside = pet.settings.hideInFullScreen && fullScreen.isFullScreen
-        if pet.settings.isVisible(at: now, dictating: dictating) && !stepAside { petPanel.show() } else { petPanel.hide() }
+        let showEmber = pet.settings.isVisible(at: now, dictating: dictating) && !stepAside
+        if showEmber { petPanel.show() } else { petPanel.hide() }
+        fullScreen.watchWhileVisible = showEmber && pet.settings.hideInFullScreen
 
         // Check again when the happy hop ends or a snooze runs out. No timer otherwise.
         presenceTimer?.invalidate()
@@ -359,14 +380,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let date = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
                 self.history.add(String(repeating: sample, count: repeats), seconds: Double(repeats) * 3.2, date: date)
             }
-            let stats = NSWindow(contentViewController: NSHostingController(
-                rootView: StatsMenuView(pet: self.pet, history: self.history).background(.regularMaterial)))
-            stats.styleMask = [.borderless]
-            stats.isReleasedWhenClosed = false
+            self.setupWindow?.orderOut(nil)
+            self.openStats()
             if let screen = NSScreen.main?.visibleFrame {
-                stats.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 330, y: screen.maxY - 150))
+                self.statsWindow?.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 660, y: screen.maxY - 10))
             }
-            stats.orderFrontRegardless()
         }
     }
 
@@ -440,6 +458,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleLive() { liveTextOn.toggle(); render() }
+    @objc private func toggleMatchApp() { matchAppOn.toggle(); render() }
+    @objc private func toggleFullScreenHide() { pet.settings.hideInFullScreen.toggle(); render(); updatePresence() }
 
     // MARK: Cards
 
@@ -548,6 +568,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Sounds.progress()
     }
 
+    @objc private func openStats() {
+        if statsWindow == nil { statsWindow = makeWindow(title: "Kindling Stats", view: StatsView(pet: pet, history: history)) }
+        present(statsWindow)
+    }
+
+    /// Makes sure Spotlight and Launch Services know this copy of Kindling,
+    /// once per version, so Cmd-Space finds it however it was installed.
+    private func registerWithSpotlight() {
+        let key = "spotlightRegisteredVersion"
+        guard UserDefaults.standard.string(forKey: key) != AppInfo.version else { return }
+        let path = Bundle.main.bundleURL.path
+        Task.detached(priority: .background) {
+            for (tool, args) in [
+                ("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", path]),
+                ("/usr/bin/mdimport", [path]),
+            ] {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: tool)
+                p.arguments = args
+                try? p.run()
+                p.waitUntilExit()
+            }
+            await MainActor.run { UserDefaults.standard.set(AppInfo.version, forKey: key) }
+        }
+    }
+
     @objc private func openHistory() {
         if historyWindow == nil { historyWindow = makeWindow(title: "History", view: HistoryView(history: history)) }
         present(historyWindow)
@@ -580,6 +626,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.setupDone = true
                 self?.setupWindow?.close()
             })
+            // Setup sends you to System Settings for permissions. Keep the guide
+            // floating above it, so it doesn't vanish behind Settings at each step.
+            setupWindow?.level = .floating
+            setupWindow?.hidesOnDeactivate = false
+            setupWindow?.collectionBehavior.insert(.moveToActiveSpace)
         }
         present(setupWindow)
     }
@@ -635,6 +686,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 timer.invalidate()
                 self?.hotkeys.start()
                 self?.render()
+                // Bring the guide back in front once Settings has done its part.
+                if let window = self?.setupWindow, window.isVisible { self?.present(window) }
             }
         }
     }
@@ -646,6 +699,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         learnItem.state = corrections.isOn ? .on : .off
         soundsItem.state = Sounds.isOn ? .on : .off
         liveItem.state = liveTextOn ? .on : .off
+        matchAppItem.state = matchAppOn ? .on : .off
+        fullScreenItem.state = pet.settings.hideInFullScreen ? .on : .off
         editItem.state = editModeOn ? .on : .off
         autoUpdateItem.state = updater.autoInstall ? .on : .off
         let snoozed = pet.settings.isSnoozed(at: Date())

@@ -92,7 +92,7 @@ struct WeekChart: View {
             AxisMarks(values: .stride(by: .day)) { value in
                 AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
                     .font(.system(size: 9.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
