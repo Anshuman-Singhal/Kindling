@@ -65,7 +65,7 @@ Step by step:
 
 ## Install
 
-You need a Mac with Apple silicon (M1 or newer) running macOS 14 or later. Smart Cleanup needs macOS 26 with Apple Intelligence turned on; everything else works without it.
+Kindling is a Mac app only: it doesn't run on Windows or Linux. You need a Mac with Apple silicon (M1 or newer) running macOS 14 or later. Smart Cleanup needs macOS 26 with Apple Intelligence turned on; everything else works without it.
 
 **Option 1: the installer (most people)**
 
@@ -96,7 +96,7 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 
 ## Using it
 
-- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels. On a Windows keyboard, use **Ctrl + Windows key**, the same two keys at the bottom left. Both work by default; pick one in Settings.
+- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels. If you plug a Windows keyboard into your Mac, use **Ctrl + Windows key**, the same two keys at the bottom left. Both work by default; pick one in Settings.
 - **Screen Words:** names and terms already on your screen are spelled the way they appear there. Reply to a thread with Arjun in it and "Erjan" comes out "Arjun"; say "fetch user prefs" in a file that uses `fetchUserPrefs` and you get `fetchUserPrefs`. It only changes a word when it's a close, clear match, never changes everyday words, and leaves it alone when two words on screen sound alike. Your Personal Words always win. Nothing is saved, and password fields and password managers are never read. Turn it off in Settings.
 - **Settings** (menu → Settings…, or ⌘,): all the on/off switches in one window: the dictation keys, Smart Cleanup, Screen Words, Match the App, Learn My Corrections, Edit by Voice, Live Text, Hide Ember in Full Screen, Sounds, Open at Login and automatic updates.
 - **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
