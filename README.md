@@ -67,17 +67,30 @@ Step by step:
 
 You need a Mac with Apple silicon (M1 or newer) running macOS 14 or later. Smart Cleanup needs macOS 26 with Apple Intelligence turned on; everything else works without it.
 
-1. **Download** [Kindling.zip](https://github.com/Anshuman-Singhal/kindling/releases/latest/download/Kindling.zip) from the [latest release](https://github.com/Anshuman-Singhal/kindling/releases/latest).
-2. **Unzip it** (double-click) and drag **Kindling.app** into your **Applications** folder.
-3. **Open Kindling.** Kindling isn't signed by Apple yet, so macOS stops it the first time. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. (Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Kindling.app`.)
-4. **Follow the short setup guide** that opens. It walks you through:
-   - **Microphone:** click Allow.
-   - **Keyboard access:** turn Kindling on under **Privacy & Security → Accessibility**. This lets it notice the hotkey and type for you.
-   - **The Fn key:** if the emoji picker pops up when you press Fn, set **Keyboard → Press 🌐 key to → Do Nothing**.
-   - **The speech model:** it downloads in the background (about 0.5 GB).
-   - **Try it:** a box to dictate into, and a link to Ember's Room.
+**Option 1: the installer (most people)**
 
-Look for the little flame in your menu bar: that's Kindling. To update later, download the new release and replace the app. Each build is signed differently, so after updating, switch Kindling off and on again under **Privacy & Security → Accessibility**.
+1. Download [Kindling.dmg](https://github.com/Anshuman-Singhal/kindling/releases/latest/download/Kindling.dmg) from the [latest release](https://github.com/Anshuman-Singhal/kindling/releases/latest).
+2. Open it and drag **Kindling** into **Applications**.
+3. Open Kindling from Applications. The first time, macOS says it can't check the app, because Kindling isn't signed through Apple's paid developer program. Click **Done**, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once.
+
+**Option 2: one line in Terminal (no warning)**
+
+Open Terminal and paste:
+
+```
+curl -fsSL https://raw.githubusercontent.com/Anshuman-Singhal/kindling/main/install.sh | bash
+```
+
+It downloads the latest release, puts Kindling in Applications and opens it. Files downloaded this way aren't flagged by macOS, so there's no warning. Run the same line again any time to update. You can [read the script](install.sh) first; it only touches `/Applications/Kindling.app`.
+
+**Then, the short setup guide opens.** It walks you through:
+- **Microphone:** click Allow.
+- **Keyboard access:** turn Kindling on under **Privacy & Security → Accessibility**. This lets it notice the hotkey and type for you.
+- **The Fn key:** if the emoji picker pops up when you press Fn, set **Keyboard → Press 🌐 key to → Do Nothing**.
+- **The speech model:** it downloads in the background (about 0.5 GB).
+- **Try it:** a box to dictate into, and a link to Ember's Room.
+
+Look for the little flame in your menu bar: that's Kindling. To update later, run the Terminal line again or download the new installer. Each build is signed differently, so after updating, switch Kindling off and on again under **Privacy & Security → Accessibility**.
 
 To uninstall, quit Kindling from its menu and move it to the Trash. The speech model lives in `~/Library/Application Support/FluidAudio` if you want to remove it too.
 

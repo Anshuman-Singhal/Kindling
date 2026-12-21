@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes Kindling.zip on the repo's Releases page whenever main has a version
+# Publishes Kindling.dmg and Kindling.zip on the repo's Releases page whenever main has a version
 # (AppInfo.version) that hasn't been released yet. Bump the version to release.
 on:
   push:
@@ -52,6 +52,12 @@ jobs:
           cat > notes.md <<'NOTES'
           **Download [Kindling.dmg](https://github.com/${{ github.repository }}/releases/latest/download/Kindling.dmg)**, open it, and drag Kindling into Applications. The README has the full setup.
 
-          Kindling isn't signed by Apple yet, so the first time you open it, go to System Settings → Privacy & Security and click Open Anyway.
+          Kindling isn't signed through Apple's paid developer program, so the first time you open it, go to System Settings → Privacy & Security and click Open Anyway.
+
+          Or install with no warning from Terminal:
+
+          ```
+          curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | bash
+          ```
           NOTES
           gh release create "$TAG" dist/Kindling.dmg dist/Kindling.zip --target "$GITHUB_SHA" --title "Kindling $TAG" --notes-file notes.md

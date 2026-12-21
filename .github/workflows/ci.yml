@@ -33,6 +33,24 @@ jobs:
       - name: Build Kindling.app
         run: scripts/bundle.sh
 
+      - name: Terminal installer works
+        run: |
+          KINDLING_ZIP_URL="file://$PWD/dist/Kindling.zip" KINDLING_DEST="$RUNNER_TEMP/Apps" KINDLING_NO_OPEN=1 bash install.sh
+          test -x "$RUNNER_TEMP/Apps/Kindling.app/Contents/MacOS/Kindling"
+          codesign --verify "$RUNNER_TEMP/Apps/Kindling.app"
+          if xattr "$RUNNER_TEMP/Apps/Kindling.app" | grep -q quarantine; then echo "::error::still quarantined"; exit 1; fi
+          echo "installer OK"
+
+      - name: Disk image works
+        run: |
+          hdiutil attach dist/Kindling.dmg -nobrowse -mountpoint "$RUNNER_TEMP/dmg"
+          ls -la "$RUNNER_TEMP/dmg"
+          test -d "$RUNNER_TEMP/dmg/Kindling.app"
+          test -e "$RUNNER_TEMP/dmg/Applications"
+          codesign --verify "$RUNNER_TEMP/dmg/Kindling.app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          echo "disk image OK"
+
       - name: App launches and stays up
         run: |
           # Skip the setup guide so this measures the app sitting idle in the menu bar.
