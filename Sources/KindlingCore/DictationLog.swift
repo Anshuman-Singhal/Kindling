@@ -39,6 +39,11 @@ public struct DictationLog: Codable, Equatable, Sendable {
 
     public mutating func clearHistory() { entries = [] }
 
+    /// Whether you dictated on that day.
+    public func dictated(on date: Date, calendar: Calendar = .current) -> Bool {
+        days.contains(Self.dayKey(date, calendar))
+    }
+
     /// Words per minute while speaking.
     public var wordsPerMinute: Int {
         totalSeconds < 1 ? 0 : Int((Double(totalWords) / (totalSeconds / 60)).rounded())

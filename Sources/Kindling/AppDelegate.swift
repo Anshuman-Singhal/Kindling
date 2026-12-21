@@ -22,6 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let setup = SetupModel()
     private let corrections = CorrectionWatcher()
     private let updater = Updater()
+    private let updateCard = CardController()
+    private let momentCard = CardController()
+    /// After restarting into a new version, the update card stays until speech is ready.
+    private var showingUpdatedNotice = false
     private let history = HistoryStore()
     private var historyWindow: NSWindow?
     /// Text that was selected when you started talking, for Edit Mode.
@@ -64,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private(set) var state: EmberState = .preparing {
         didSet {
+            if oldValue == .preparing, state != .preparing, showingUpdatedNotice { finishUpdatedNotice() }
             pet.state = state
             render()
             updatePresence()
@@ -92,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        updater.onChange = { [weak self] in self?.render() }
+        updater.onChange = { [weak self] in self?.render(); self?.showUpdateProgress() }
         if !CommandLine.arguments.contains("--demo") {
             updater.start(canInstallNow: { [weak self] in self?.state == .idle })
         }
@@ -102,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if UserDefaults.standard.bool(forKey: "justUpdated") {
             // macOS treats each new build as a new app for keyboard access.
             UserDefaults.standard.set(false, forKey: "justUpdated")
+            showUpdatedNotice()
             if !HotkeyMonitor.hasAccessibilityAccess {
                 openSetup()
                 setup.step = 2
@@ -130,6 +136,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.toolTip = "\(AppInfo.name): hold Fn + left Control to dictate"
 
         let menu = NSMenu()
+        let stats = NSMenuItem()
+        let statsView = NSHostingView(rootView: StatsMenuView(pet: pet, history: history))
+        statsView.frame = NSRect(x: 0, y: 0, width: 280, height: statsView.fittingSize.height)
+        stats.view = statsView
+        menu.addItem(stats)
+        menu.addItem(.separator())
         stateItem.isEnabled = false
         menu.addItem(stateItem)
         accessItem.target = self
@@ -165,6 +177,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(item("Setup Guide…", #selector(openSetup)))
         updateItem.target = self
+        let updateView = NSHostingView(rootView: UpdateMenuRow(updater: updater))
+        updateView.frame = NSRect(x: 0, y: 0, width: 280, height: 54)
+        updateItem.view = updateView
         menu.addItem(updateItem)
         autoUpdateItem.target = self
         menu.addItem(autoUpdateItem)
@@ -246,8 +261,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             if pressReturn { Paster.pressReturn(after: 0.35) }
                         }
                         if pressReturn { Sounds.sent() } else { Sounds.done() }
+                        let wordsBefore = pet.settings.wordsDictated
+                        let firstToday = !history.log.dictated(on: Date())
                         history.add(text, seconds: clip.duration)
                         pet.didPaste(text)
+                        if let moment = ProgressMoments.moment(wordsBefore: wordsBefore, wordsAfter: pet.settings.wordsDictated,
+                                                               firstToday: firstToday, streak: history.log.streak()) {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.showMoment(moment) }
+                        }
                         lingerUntil = Date().addingTimeInterval(PetMood.happyFor + 0.7)
                     } else {
                         Sounds.missed()
@@ -303,6 +324,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for level in [0.2, 0.5, 0.8, 0.4, 0.9, 0.6, 0.3, 0.7, 0.5] as [Float] { pet.push(level: level) }
         pet.liveText = LiveText.display("So the plan for Saturday is a picnic by the lake. Everyone brings one snack to share, and Sam is bringing the speaker. We'll meet at the north entrance around eleven, and if it rains we'll move it to Sunday instead. Let me know if you can make it and whether you need a ride, because Priya has two extra seats in her car and can pick people up on the way")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.state = .listening }
+        // Show the two floating cards as they look mid-update and after a milestone.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self else { return }
+            let m = self.updateCard.model
+            m.icon = "arrow.down.circle"; m.tint = .accentColor
+            m.title = "Downloading update… 45%"; m.detail = "5.2 of 11.6 MB"; m.progress = 0.45
+            self.updateCard.show(below: self.menuBarAnchor())
+            self.showMoment(.milestone(words: 750), seconds: nil)
+        }
     }
 
     // MARK: Windows
@@ -366,13 +396,100 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleLive() { liveTextOn.toggle(); render() }
 
+    // MARK: Cards
+
+    /// While an update downloads and installs, a card under the menu bar shows how it's going,
+    /// so you can close the menu and still see it.
+    private func showUpdateProgress() {
+        guard !showingUpdatedNotice else { return }
+        let t = UpdateText(updater)
+        let m = updateCard.model
+        m.icon = t.icon; m.title = t.title; m.detail = t.detail; m.progress = t.progress
+        switch updater.phase {
+        case .downloading, .verifying, .installing, .restarting:
+            m.tint = .accentColor
+            updateCard.show(below: menuBarAnchor())
+        case .failed:
+            m.tint = .orange
+            updateCard.show(below: menuBarAnchor(), for: 6)
+        default:
+            updateCard.hide()
+        }
+    }
+
+    /// Right after restarting into a new version.
+    private func showUpdatedNotice() {
+        showingUpdatedNotice = true
+        let m = updateCard.model
+        m.icon = "checkmark.circle.fill"
+        m.tint = .green
+        m.title = "Updated to Kindling \(AppInfo.version)"
+        m.detail = "Getting speech ready…"
+        m.progress = -1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self else { return }
+            self.updateCard.show(below: self.menuBarAnchor())
+            if self.state != .preparing { self.finishUpdatedNotice() }
+        }
+    }
+
+    private func finishUpdatedNotice() {
+        let m = updateCard.model
+        m.progress = nil
+        m.detail = "All set. Your words, history and stats carried over."
+        updateCard.show(below: menuBarAnchor(), for: 5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.5) { [weak self] in self?.showingUpdatedNotice = false }
+    }
+
+    /// Just under the flame in the menu bar.
+    private func menuBarAnchor() -> NSPoint? {
+        guard let frame = statusItem?.button?.window?.frame, frame.width > 0 else { return nil }
+        return NSPoint(x: frame.midX, y: frame.minY - 4)
+    }
+
+    /// Now and then after a dictation: a small progress card above Ember, with a soft chime.
+    private func showMoment(_ moment: ProgressMoment, seconds: Double? = 4) {
+        let words = pet.settings.wordsDictated
+        let level = PetGrowth.level(forWords: words)
+        let toNext = PetGrowth.wordsToNextLevel(from: words)
+        let next = toNext.map { "\($0.formatted()) words to level \(level + 1)" } ?? "Top level"
+        let m = momentCard.model
+        m.tint = Color(hex: EmberColors.ramp(pet.settings.palette).c)
+        m.progress = ProgressMoments.levelProgress(words: words)
+        switch moment {
+        case .levelUp(let l):
+            let unlocked = PetSettings.Accessory.allCases.filter { PetGrowth.unlockLevel($0) == l }.count
+                + PetSettings.Trinket.allCases.filter { PetGrowth.unlockLevel($0) == l }.count
+            m.icon = "sparkles"
+            m.title = "Ember reached level \(l)"
+            m.detail = unlocked > 0 ? "\(unlocked) new things to try in Ember's Room" : next
+        case .milestone(let w):
+            m.icon = "flame.fill"
+            m.title = "\(w.formatted()) words dictated"
+            m.detail = "Level \(level) · \(next)"
+        case .streak(let d):
+            m.icon = "calendar"
+            m.title = "\(d)-day streak"
+            m.detail = "\(ProgressMoments.duration(minutes: history.log.minutesSaved)) saved vs typing so far"
+        }
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        let base: NSPoint
+        if petPanel.panel.isVisible {
+            base = NSPoint(x: petPanel.panel.frame.midX, y: petPanel.panel.frame.maxY - 6)
+        } else {
+            base = NSPoint(x: screen.midX, y: screen.minY + 56)
+        }
+        momentCard.show(above: base, for: seconds)
+        Sounds.progress()
+    }
+
     @objc private func openHistory() {
         if historyWindow == nil { historyWindow = makeWindow(title: "History", view: HistoryView(history: history)) }
         present(historyWindow)
     }
 
     @objc private func updateClicked() {
-        if case .available = updater.status { updater.install() } else { updater.check(quietly: false) }
+        if case .available = updater.phase { updater.install() } else { updater.check(quietly: false) }
     }
 
     @objc private func toggleAutoUpdate() { updater.autoInstall.toggle(); render() }
@@ -466,14 +583,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         liveItem.state = liveTextOn ? .on : .off
         editItem.state = editModeOn ? .on : .off
         autoUpdateItem.state = updater.autoInstall ? .on : .off
-        switch updater.status {
-        case .available(let v): updateItem.title = "Update to Kindling \(v)…"
-        case .checking: updateItem.title = "Checking for Updates…"
-        case .installing: updateItem.title = "Updating…"
-        case .upToDate: updateItem.title = "Kindling is up to date"
-        case .failed(let why): updateItem.title = "Update failed: \(why). Try Again…"
-        case .idle: updateItem.title = "Check for Updates…"
-        }
         let snoozed = pet.settings.isSnoozed(at: Date())
         snoozeItem.title = snoozed ? "Ember is snoozing" : "Snooze Ember"
         switch AppleCleaner.status {

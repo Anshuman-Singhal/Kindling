@@ -105,7 +105,7 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **Edit by voice:** select some text, hold the keys and say what to do, like "make this friendlier" or "turn this into bullet points". Kindling rewrites the selection in place. Needs Smart Cleanup (Apple Intelligence). Turn it off in the menu (Edit Selected Text by Voice).
 - **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out.
 - **History** (menu → History…): your last 100 dictations, kept only on your Mac, with copy buttons. Turn it off or clear it there.
-- **Stats:** Ember's Room shows your words per minute, minutes saved compared with typing, and your daily streak.
+- **Stats:** the top of the menu shows Ember's level, your total words, words per minute, time saved compared with typing, and your daily streak (Ember's Room shows them too). Now and then after a dictation, a small card above Ember marks a milestone, a new level or your streak, with a soft chime.
 - **Live text:** in double-tap mode, your words show up at the bottom of the screen as you talk, so you can see it's keeping up. The finished, cleaned-up text is typed once when you stop. Hold-to-talk stays quiet. Turn it off in the menu (Live Text in Double-Tap Mode).
 - **Sounds:** a soft tick when Kindling starts listening, a pop when it pastes, a whoosh when "send it" sends, a low click when you cancel with Esc, and a soft thud if it didn't catch anything. Turn them off in the menu (Sounds).
 - **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in the menu (Learn My Corrections).
@@ -113,7 +113,7 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 
 ## Updates
 
-Kindling checks GitHub for a new release once a day (it only reads the public release page; nothing about you is sent). When one is out, the menu shows **Update to Kindling x.y…**. Click it and Kindling downloads the new version, checks its fingerprint (SHA-256) against the one published with the release, swaps itself out and restarts. Turn on **Install Updates Automatically** in the menu to skip the click; it waits until you're not dictating.
+Kindling checks GitHub for a new release once a day (it only reads the public release page; nothing about you is sent). When one is out, the menu shows **Update to Kindling x.y…**. Click Update and the menu stays open to show the download, the check and the restart (a small card under the menu bar shows it too if you close the menu). Kindling checks the download's fingerprint (SHA-256) against the one published with the release, swaps itself out, restarts, and confirms when it's ready. Your personal words, writing style, Ember's look, history and stats are stored outside the app (in Kindling's settings and `~/Library/Application Support/Kindling`), so updates never touch them. Turn on **Install Updates Automatically** in the menu to skip the click; it waits until you're not dictating.
 
 Because Kindling isn't signed with a paid Apple certificate, macOS treats each new version as a new app for keyboard access. After an update, Kindling opens the setup guide at the keyboard step so you can switch it back on in a few seconds.
 
