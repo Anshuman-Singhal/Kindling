@@ -156,7 +156,7 @@ struct CardView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(width: CardController.size.width - 16, alignment: .leading)
-        .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glass(cornerRadius: 14)
         .frame(width: CardController.size.width, height: CardController.size.height, alignment: .center)
     }
 }

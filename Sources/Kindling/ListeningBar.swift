@@ -51,7 +51,7 @@ struct ListeningBar: View {
             }
         }
         .frame(width: 88, height: 30)
-        .glass(Capsule(style: .continuous))
+        .glass(cornerRadius: nil)
     }
 }
 
@@ -94,7 +94,7 @@ struct LiveTextBox: View {
         }
         .frame(width: Self.width)
         .frame(maxHeight: Self.maxHeight)
-        .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glass(cornerRadius: 14)
     }
 
     private var words: some View {
@@ -110,40 +110,70 @@ struct LiveTextBox: View {
 
 // MARK: - Glass
 
-private struct Glass<S: InsettableShape>: ViewModifier {
-    let shape: S
+/// Frosted dark glass with rounded corners (a capsule when `cornerRadius` is nil),
+/// a hairline edge and a soft shadow.
+private struct Glass: ViewModifier {
+    let cornerRadius: CGFloat?
 
     func body(content: Content) -> some View {
         content
             .background(
-                ZStack {
-                    // Soft shadow under the glass.
-                    shape.fill(Color.black.opacity(0.35)).blur(radius: 9).offset(y: 4)
-                    HUDMaterial().clipShape(shape)
-                    // A faint lift at the top edge, like macOS overlays have.
-                    shape.fill(LinearGradient(colors: [Color.white.opacity(0.06), .clear],
-                                              startPoint: .top, endPoint: .center))
+                GeometryReader { geo in
+                    let r = radius(for: geo.size)
+                    let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
+                    ZStack {
+                        // Soft shadow under the glass.
+                        shape.fill(Color.black.opacity(0.3)).blur(radius: 8).offset(y: 3)
+                        HUDMaterial(radius: r)
+                        // A faint lift at the top edge, like macOS overlays have.
+                        shape.fill(LinearGradient(colors: [Color.white.opacity(0.06), .clear],
+                                                  startPoint: .top, endPoint: .center))
+                        shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                    }
                 }
             )
-            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
             .environment(\.colorScheme, .dark)
+    }
+
+    private func radius(for size: CGSize) -> CGFloat {
+        cornerRadius ?? min(size.width, size.height) / 2
     }
 }
 
 extension View {
-    func glass<S: InsettableShape>(_ shape: S) -> some View { modifier(Glass(shape: shape)) }
+    /// Rounded glass; pass nil for a capsule.
+    func glass(cornerRadius: CGFloat?) -> some View { modifier(Glass(cornerRadius: cornerRadius)) }
 }
 
-/// The system's dark frosted HUD material, blurring whatever is behind the window.
+/// The system's dark frosted HUD material, blurring whatever is behind the window,
+/// cut to rounded corners with a mask (SwiftUI clipping doesn't reach into an NSView).
 private struct HUDMaterial: NSViewRepresentable {
+    let radius: CGFloat
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = .hudWindow
         view.blendingMode = .behindWindow
         view.state = .active
         view.appearance = NSAppearance(named: .darkAqua)
+        view.maskImage = Self.mask(radius)
         return view
     }
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.maskImage = Self.mask(radius)
+    }
+
+    private static func mask(_ radius: CGFloat) -> NSImage {
+        let r = max(1, radius)
+        let edge = r * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
+        image.resizingMode = .stretch
+        return image
+    }
 }
