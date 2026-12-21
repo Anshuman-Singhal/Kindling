@@ -124,14 +124,14 @@ Kindling/
 ├── Design/                    Ember's pixel art as JSON, plus the wardrobe picture
 ├── scripts/                   bundle, sprite generator, test-count gate
 └── .github/workflows/         ci.yml: build, test, accuracy, idle CPU, screenshot
-                               release.yml: publishes Kindling.zip when a v* tag is pushed
+                               release.yml: publishes Kindling.zip for each new version
 ```
 
 Every change runs through CI on a macOS 26 machine: the tests, a check that no tests were deleted or skipped, a speech accuracy test (the system voice reads a sentence and the transcript must match), a launch check, and a screenshot of the app.
 
 To change Ember's art, edit `Design/ember-cozy.json` and run `python3 scripts/gen-sprites.py`. Each wearable follows Ember's head, face or neck as it moves, using the offsets stored in that file.
 
-To publish a new version, push a tag such as `v1.1.0`; the release workflow builds, tests and attaches `Kindling.zip` to a new release.
+To publish a new version, raise `AppInfo.version` (and the version in `Resources/Info.plist`) and merge to main; the release workflow builds, tests and attaches `Kindling.zip` to a new release.
 
 ## License
 
