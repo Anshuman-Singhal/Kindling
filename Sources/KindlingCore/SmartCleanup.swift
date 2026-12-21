@@ -25,14 +25,19 @@ public enum SmartCleanup {
     - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
     """
 
-    /// Light: your exact wording.
+    /// Light: your wording, with only obvious slips fixed.
     static let lightRule = """
-    - Change as little as possible. Never rephrase, reorder or swap words for synonyms: \
-    "we're having two conversations" must stay "We're having two conversations".
+    - Fix obvious slips of the tongue: a word said twice by mistake, a false start, or a \
+    wrong word form ("by starting by explaining" → "starting by explaining", "we was" → "we were").
+    - Otherwise change as little as possible. Never rephrase working sentences, reorder or swap \
+    words for synonyms: "we're having two conversations" must stay "We're having two conversations".
     """
 
-    /// Thorough: still your words, but verbal slips are fixed so the text says what you meant.
+    /// Thorough: a careful editor's pass. Still your words and ideas, but slips,
+    /// tangled phrasing and filler are fixed so the text reads the way you meant it.
     public static let thoroughRule = """
+    - Edit like a careful editor polishing a spoken draft into clean writing, while it still \
+    sounds like the user.
     - Also remove filler words and phrases that add nothing, like "yeah", "so", "like", "you know", \
     "actually", "just", "really", "honestly", "kind of", "sort of", "basically", "literally", \
     "go ahead and", "I guess" and "I feel like", when they are only filler: "I haven't actually \
@@ -103,11 +108,31 @@ public enum SmartCleanup {
         "first", "firstly", "second", "secondly", "third", "bullet",
         "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents", "o'clock", "pm", "am"]
 
-    /// Whether to run the AI cleanup at all for this dictation.
+    /// Light runs the model on longer dictations too, where slips are likely.
+    static let lightModelWords = 25
+
+    /// Whether to run the AI cleanup at all for this dictation. Thorough runs it
+    /// on almost everything. Light runs it when there's something to fix: a spoken
+    /// correction, a list or amount, a likely slip, or a long dictation.
     public static func needsModel(_ transcript: String, style: String = "", thorough: Bool = false) -> Bool {
         if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
-        if thorough && WordErrorRate.words(transcript).count >= 3 { return true }
-        return WordErrorRate.words(transcript).contains { modelCues.contains($0) }
+        let words = WordErrorRate.words(transcript)
+        if thorough && words.count >= 3 { return true }
+        if words.count >= lightModelWords || hasLikelySlip(words) { return true }
+        return words.contains { modelCues.contains($0) }
+    }
+
+    /// The same word again one or two words later, like "by starting by". (Right next
+    /// to each other is a stutter, which the rules already fix.)
+    static func hasLikelySlip(_ words: [String]) -> Bool {
+        for i in words.indices {
+            var j = i + 2
+            while j <= i + 3, j < words.count {
+                if words[i] == words[j] { return true }
+                j += 1
+            }
+        }
+        return false
     }
 
     /// Words the model may legitimately drop or turn into digits and list numbers.

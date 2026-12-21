@@ -15,6 +15,7 @@ final class ThoroughCleanupTests: XCTestCase {
         let light = SmartCleanup.instructions(style: "", thorough: false)
         XCTAssertTrue(light.contains("Never rephrase"))
         XCTAssertFalse(light.contains("verbal slips"))
+        XCTAssertTrue(light.contains("slips of the tongue"))
     }
 
     func testThoroughAcceptsAFixedSlip() {
@@ -56,5 +57,19 @@ final class ThoroughCleanupTests: XCTestCase {
             XCTAssertTrue(SmartCleanup.accept(input: "let's meet Monday, actually make it Tuesday",
                                               output: "Let's meet Tuesday.", thorough: thorough))
         }
+    }
+
+    /// Light runs the model when there's a likely slip or a long dictation, and leaves short clean ones to the rules.
+    func testLightRunsTheModelWhenThereIsSomethingToFix() {
+        XCTAssertTrue(SmartCleanup.needsModel("work with me through this by starting by explaining everything"))
+        XCTAssertTrue(SmartCleanup.needsModel(String(repeating: "this is a long dictation ", count: 6)))
+        XCTAssertFalse(SmartCleanup.needsModel("we're having two different conversations right now"))
+        XCTAssertFalse(SmartCleanup.needsModel("see you soon"))
+    }
+
+    func testLightAcceptsAFixedSlip() {
+        XCTAssertTrue(SmartCleanup.accept(input: "work with me through this by starting by explaining everything to the team",
+                                          output: "Work with me through this, starting by explaining everything to the team.",
+                                          thorough: false))
     }
 }
