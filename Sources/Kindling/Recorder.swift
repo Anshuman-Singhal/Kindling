@@ -53,10 +53,15 @@ final class Recorder: @unchecked Sendable {
         lock.withLock { clip.samples }
     }
 
-    /// Stops the mic and hands back what was recorded.
+    /// Stops the mic and hands back what was recorded. The recording is handed
+    /// over only once, so a stray second stop can never type the same words again.
     func stop() -> AudioClip {
         stopEngine()
-        return lock.withLock { clip }
+        return lock.withLock {
+            let recorded = clip
+            clip = AudioClip()
+            return recorded
+        }
     }
 
     private func stopEngine() {

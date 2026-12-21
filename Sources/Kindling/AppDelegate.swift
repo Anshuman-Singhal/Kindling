@@ -239,6 +239,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 state = .idle
             }
         case .finishRecording:
+            // Only a dictation that's actually listening can finish, and only once.
+            guard state == .listening else { return }
             stopLiveText()
             let clip = recorder.stop()
             let screenRead = screenTask
