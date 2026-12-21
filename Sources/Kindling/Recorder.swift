@@ -48,6 +48,11 @@ final class Recorder: @unchecked Sendable {
         self.engine = engine
     }
 
+    /// What has been recorded so far, without stopping.
+    func snapshot() -> [Float] {
+        lock.withLock { clip.samples }
+    }
+
     /// Stops the mic and hands back what was recorded.
     func stop() -> AudioClip {
         stopEngine()

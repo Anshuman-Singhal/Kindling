@@ -106,7 +106,8 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out.
 - **History** (menu → History…): your last 100 dictations, kept only on your Mac, with copy buttons. Turn it off or clear it there.
 - **Stats:** Ember's Room shows your words per minute, minutes saved compared with typing, and your daily streak.
-- **Sounds:** a soft tick when Kindling starts listening and a pop when it pastes. Turn them off in the menu (Sounds).
+- **Live text:** in double-tap mode, your words show up at the bottom of the screen as you talk, so you can see it's keeping up. The finished, cleaned-up text is typed once when you stop. Hold-to-talk stays quiet. Turn it off in the menu (Live Text in Double-Tap Mode).
+- **Sounds:** a soft tick when Kindling starts listening, a pop when it pastes, a whoosh when "send it" sends, a low click when you cancel with Esc, and a soft thud if it didn't catch anything. Turn them off in the menu (Sounds).
 - **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in the menu (Learn My Corrections).
 - **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
 

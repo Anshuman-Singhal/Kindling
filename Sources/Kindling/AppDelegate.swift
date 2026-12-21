@@ -27,6 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Text that was selected when you started talking, for Edit Mode.
     private var selectionAtStart: String?
     private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(updateClicked), keyEquivalent: "")
+    private var liveTask: Task<Void, Never>?
+    private var recordingConfirmed = false
+    private let liveItem = NSMenuItem(title: "Live Text in Double-Tap Mode", action: #selector(toggleLive), keyEquivalent: "")
+    private var liveTextOn: Bool {
+        get { UserDefaults.standard.object(forKey: "liveText") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "liveText") }
+    }
     private let soundsItem = NSMenuItem(title: "Sounds", action: #selector(toggleSounds), keyEquivalent: "")
     private let editItem = NSMenuItem(title: "Edit Selected Text by Voice", action: #selector(toggleEdit), keyEquivalent: "")
     private let autoUpdateItem = NSMenuItem(title: "Install Updates Automatically", action: #selector(toggleAutoUpdate), keyEquivalent: "")
@@ -72,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recorder.onLevel = { [weak self] level in self?.pet.push(level: level) }
 
         hotkeys.onAction = { [weak self] action in self?.handle(action) }
+        hotkeys.onConfirmed = { [weak self] latched in self?.confirmed(latched: latched) }
         hotkeys.start()
 
         lastSize = pet.settings.size
@@ -148,6 +156,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editItem.target = self
         editItem.toolTip = "Select text, hold the keys and say something like “make this friendlier”"
         menu.addItem(editItem)
+        liveItem.target = self
+        liveItem.toolTip = "Show your words at the bottom of the screen as you talk, when you double-tap to dictate"
+        menu.addItem(liveItem)
         soundsItem.target = self
         menu.addItem(soundsItem)
         menu.addItem(.separator())
@@ -184,15 +195,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 selectionAtStart = editModeOn ? Self.selectedText() : nil
                 pet.resetLevels()
                 try recorder.start()
-                Sounds.listening()
+                recordingConfirmed = false
+                pet.liveText = ""
                 state = .listening
             } catch {
                 NSLog("Kindling: could not start the microphone: \(error.localizedDescription)")
                 state = .idle
             }
         case .finishRecording:
+            stopLiveText()
             let clip = recorder.stop()
-            guard !clip.isTooShort else { state = .idle; return }
+            guard !clip.isTooShort else { pet.liveText = ""; state = .idle; return }
             state = .transcribing
             Task {
                 do {
@@ -204,6 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                        let edited = await AppleCleaner.edit(selected, instruction: words.apply(to: heard)) {
                         Paster.paste(edited)
                         Sounds.done()
+                        pet.liveText = ""
                         pet.didPaste(edited)
                         lingerUntil = Date().addingTimeInterval(PetMood.happyFor + 0.7)
                         state = .idle
@@ -224,18 +238,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             corrections.watch(pasted: text)
                             if pressReturn { Paster.pressReturn(after: 0.25) }
                         }
-                        Sounds.done()
+                        if pressReturn { Sounds.sent() } else { Sounds.done() }
                         history.add(text, seconds: clip.duration)
                         pet.didPaste(text)
                         lingerUntil = Date().addingTimeInterval(PetMood.happyFor + 0.7)
+                    } else {
+                        Sounds.missed()
                     }
                 } catch {
                     NSLog("Kindling: transcription failed: \(error)")
+                    Sounds.missed()
                 }
+                pet.liveText = ""
                 state = .idle
             }
         case .cancelRecording:
+            stopLiveText()
             _ = recorder.stop()
+            if recordingConfirmed { Sounds.cancelled() }
+            recordingConfirmed = false
+            pet.liveText = ""
             state = .idle
         }
     }
@@ -272,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             setupWindow?.setFrameTopLeftPoint(NSPoint(x: screen.minX + 540, y: screen.maxY - 20))
         }
         for level in [0.2, 0.5, 0.8, 0.4, 0.9, 0.6, 0.3, 0.7, 0.5] as [Float] { pet.push(level: level) }
+        pet.liveText = LiveText.display("So the plan for Saturday is a picnic by the lake, and everyone brings one snack to share")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.state = .listening }
     }
 
@@ -288,6 +311,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if wordsWindow == nil { wordsWindow = makeWindow(title: "Personal Words", view: WordsView()) }
         present(wordsWindow)
     }
+
+    /// A press turned into real dictation (a hold or a double-tap).
+    private func confirmed(latched: Bool) {
+        guard state == .listening, !recordingConfirmed else { return }
+        recordingConfirmed = true
+        Sounds.listening()
+        if latched && liveTextOn { startLiveText() }
+    }
+
+    /// While you dictate in double-tap mode, re-reads the newest audio every
+    /// second or so and shows the words in the bar. Nothing is typed until you stop.
+    private func startLiveText() {
+        liveTask?.cancel()
+        liveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(LiveText.interval * 1_000_000_000))
+                guard let self else { return }
+                guard !Task.isCancelled, self.state == .listening, self.hotkeys.isLatched else { continue }
+                guard let window = LiveText.window(self.recorder.snapshot()) else { continue }
+                guard let heard = try? await self.transcriber.transcribe(window), !Task.isCancelled else { continue }
+                self.pet.liveText = LiveText.display(TextCleaner.clean(heard))
+            }
+        }
+    }
+
+    private func stopLiveText() {
+        liveTask?.cancel()
+        liveTask = nil
+    }
+
+    @objc private func toggleLive() { liveTextOn.toggle(); render() }
 
     @objc private func openHistory() {
         if historyWindow == nil { historyWindow = makeWindow(title: "History", view: HistoryView(history: history)) }
@@ -386,6 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         accessItem.isHidden = HotkeyMonitor.hasAccessibilityAccess
         learnItem.state = corrections.isOn ? .on : .off
         soundsItem.state = Sounds.isOn ? .on : .off
+        liveItem.state = liveTextOn ? .on : .off
         editItem.state = editModeOn ? .on : .off
         autoUpdateItem.state = updater.autoInstall ? .on : .off
         switch updater.status {
