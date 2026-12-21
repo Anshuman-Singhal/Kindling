@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let setup = SetupModel()
     private var roomWindow: NSWindow?
     private var setupWindow: NSWindow?
+    private var wordsWindow: NSWindow?
     private var accessTimer: Timer?
     private var presenceTimer: Timer?
     private var settingsWatch: AnyCancellable?
@@ -104,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item("Ember's Room…", #selector(openRoom), key: ","))
+        menu.addItem(item("Personal Words…", #selector(openWords)))
         let snoozeMenu = NSMenu()
         snoozeMenu.addItem(item("For 1 Hour", #selector(snoozeHour)))
         snoozeMenu.addItem(item("Until Tomorrow", #selector(snoozeTomorrow)))
@@ -156,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if smartCleanupOn, !raw.isEmpty, let smart = await AppleCleaner.clean(raw) {
                         text = smart
                     }
+                    text = WordList(text: UserDefaults.standard.string(forKey: "wordList") ?? "").apply(to: text)
                     if !text.isEmpty {
                         lastText = text
                         lastClipItem.isHidden = false
@@ -216,6 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             roomWindow = makeWindow(title: "Ember's Room", view: RoomView(model: pet))
         }
         present(roomWindow)
+    }
+
+    @objc private func openWords() {
+        if wordsWindow == nil { wordsWindow = makeWindow(title: "Personal Words", view: WordsView()) }
+        present(wordsWindow)
     }
 
     @objc private func openSetup() {

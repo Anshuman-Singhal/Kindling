@@ -1,39 +1,128 @@
 # Kindling
 
-A small, free, offline dictation app that lives in your Mac's menu bar, with a little flame called Ember for company. Your words are its kindling.
+A small, free dictation app for the Mac menu bar, with a pixel-art flame called **Ember** for company. You talk, and clean, punctuated text appears wherever you're typing. Everything runs on your own Mac: no account, no subscription, no internet needed after the first launch.
 
-Hold **Fn + left Control** and talk, or double-tap them to start and tap again to stop. Kindling turns your speech into clean, punctuated text on your own Mac and types it wherever your cursor is. Nothing leaves your computer.
+![Ember's three styles](Design/ember-styles.png)
 
-> Work in progress. See the roadmap below.
+## How it works, in plain words
 
-## Roadmap
+You hold a key combination and talk. Kindling records your voice only while you hold it, turns the recording into text with a speech model that lives on your Mac, tidies that text (taking out "um"s, fixing punctuation, and following corrections you say out loud, like "actually, make that Tuesday"), and then types the result into whatever app you're using. Ember pops up while you talk, flickers along with your voice, thinks while the text is written, does a little hop when it lands, and then tucks itself away.
 
-- [x] Menu bar shell with Ember's flame
-- [x] Hotkey: hold to talk, double-tap to toggle
-- [x] Microphone recording, only while active
-- [x] On-device speech to text (Parakeet, English)
-- [x] Cleanup: remove ums, ahs and stutters; "scratch that"; "new line"
-- [x] Paste at the cursor and restore the clipboard
-- [x] Press Escape to cancel a recording
-- [ ] Personal word list: names and terms spelled your way
-- [ ] Ember's animations
-- [ ] Pet room: customize Ember with colors, accessories and trinkets
-- [ ] Battery, size and accuracy check
-- [ ] Smart cleanup with an on-device AI model: tidies wording and follows spoken corrections like "scratch that" or "actually, make it Tuesday"
-- [ ] Quick fallback for "scratch that" and "delete that" when the AI model is off
-- [ ] Optional: edit selected text by voice
+Step by step:
 
-## Build
+1. **You press the keys.** Hold **Fn + left Control** to talk, or double-tap them to keep listening hands-free, then tap once more to stop. **Esc** throws the recording away.
+2. **Kindling listens.** The microphone turns on only now, and a small bar appears at the bottom of the screen with Ember beside it.
+3. **Speech becomes text.** When you stop, the recording goes to an on-device speech model (NVIDIA's Parakeet, English) running on your Mac's Neural Engine.
+4. **The text gets cleaned up.** Filler words and stutters go, "new line" becomes a line break, and "scratch that" deletes what you just said. On Macs with Apple Intelligence, Apple's built-in on-device model also follows natural corrections like "wait, delete that last part" or "actually, make it 3 pm".
+5. **Your words are spelled your way.** Your Personal Words list fixes names and terms.
+6. **The text is typed for you.** Kindling pastes it at your cursor and then puts your clipboard back the way it was.
+7. **Ember reacts and rests.** Ember hops, then tucks away. When nothing is happening, Kindling does no work at all.
 
-Needs macOS 14+ on Apple silicon and a Swift toolchain.
+## Under the hood
 
 ```
-swift test
-scripts/bundle.sh   # makes dist/Kindling.app
+ Fn + left Control
+        │
+        ▼
+ ┌──────────────┐   hold = talk · double-tap = hands-free · Esc = cancel
+ │ Hotkey       │   (HotkeyMachine: tested against every press pattern)
+ └──────┬───────┘
+        ▼
+ ┌──────────────┐   microphone on only while dictating
+ │ Recorder     │   16 kHz mono audio, kept in memory, never saved to disk
+ └──────┬───────┘
+        ▼
+ ┌──────────────┐   Parakeet TDT 0.6B v2 (English), Core ML on the Neural Engine
+ │ Speech model │   via FluidAudio · about 0.5 GB, downloaded once on first launch
+ └──────┬───────┘
+        ▼
+ ┌──────────────┐   1. rules: fillers, stutters, "scratch that", "new line"
+ │ Cleanup      │   2. Smart Cleanup (macOS 26 + Apple Intelligence): Apple's
+ └──────┬───────┘      on-device model follows spoken corrections; its answer is
+        │              checked, and the rules are used if it looks wrong
+        ▼
+ ┌──────────────┐
+ │ Word list    │   your names and terms, spelled your way
+ └──────┬───────┘
+        ▼
+ ┌──────────────┐
+ │ Paste        │   Cmd+V at your cursor, then your old clipboard comes back
+ └──────────────┘
+
+ Ember and the listening bar watch all of this and react.
 ```
 
-Or download `Kindling.zip` from the latest CI run. The app is not notarized yet, so the first time, right-click Kindling.app and choose Open.
+| Part | What it is | Where it runs | Size | Internet |
+|---|---|---|---|---|
+| Speech to text | NVIDIA Parakeet TDT 0.6B v2, English (CC-BY-4.0), via [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) | Your Mac's Neural Engine | about 0.5 GB | Once, to download the model on first launch |
+| Smart Cleanup | Apple's on-device foundation model (part of macOS 26) | Your Mac | Nothing extra; it's part of macOS | Never |
+| Basic cleanup and word list | Plain rules written in Swift | Your Mac | A few KB | Never |
+| The app itself | Swift, AppKit and SwiftUI | Your Mac | about 22 MB | Never |
+
+**Offline and private.** After the speech model is downloaded, Kindling never uses the network. Audio stays in memory only for the few seconds it takes to transcribe, and nothing is written to disk except your settings.
+
+**Light on battery.** The microphone and audio engine are fully shut down between dictations. When Ember is idle or asleep it's a still picture; it only animates (at 8 frames a second) while you're dictating. No timers run while nothing is happening.
+
+## Install
+
+1. Download **Kindling.zip** from the latest successful run on the [Actions tab](../../actions) (scroll to **Artifacts**; you need to be signed in to GitHub). Unzip it until you see **Kindling.app**, and drag it into **Applications**.
+2. Open Kindling. Because it isn't signed by Apple, macOS stops it the first time: open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+3. The short setup guide opens. It walks you through:
+   - **Microphone:** click Allow.
+   - **Keyboard access:** turn Kindling on under **Privacy & Security → Accessibility**. This lets it notice the hotkey and type for you.
+   - **The Fn key:** if the emoji picker pops up when you press Fn, set **Keyboard → Press 🌐 key to → Do Nothing**.
+   - **The speech model:** it downloads in the background (about 0.5 GB).
+   - **Try it:** a box to dictate into, and a link to Ember's Room.
+
+Each new build is signed differently, so after updating you may need to switch Kindling off and on again under Accessibility.
+
+## Using it
+
+- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels.
+- **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
+- **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.
+- **Ember's Room** (menu bar flame → Ember's Room): pick a style (Cozy, Sleek or Wisp), a color, something to wear and a trinket to keep nearby; choose when Ember shows up (while you talk, always, or never) and its size. Ember grows as you dictate, and new colors and items unlock as it levels up.
+- **Personal Words** (menu bar flame → Personal Words): one word per line to always spell it that way, or `what it hears -> what you want`.
+- **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
+
+## Build from source
+
+Needs macOS 14 or later on Apple silicon and Swift 6 (Xcode or the command line tools). Smart Cleanup needs the macOS 26 SDK to compile in.
+
+```
+swift test                 # runs the test suite
+scripts/bundle.sh          # builds dist/Kindling.app and dist/Kindling.zip
+.build/release/kindling-transcribe some.wav --clean --smart   # try the pipeline on a file
+```
+
+Project layout:
+
+```
+Kindling/
+├── Sources/
+│   ├── KindlingCore/          pure logic, fully tested, no UI
+│   │   ├── HotkeyMachine      hold / double-tap / cancel rules
+│   │   ├── HotkeyChecker      walks every reachable hotkey state
+│   │   ├── AudioClip          16 kHz buffer and loudness
+│   │   ├── TextCleaner        fillers, stutters, "scratch that", new lines
+│   │   ├── SmartCleanup       prompt and safety check for the AI cleanup
+│   │   ├── WordList           personal words
+│   │   ├── PasteText          spacing and clipboard rules
+│   │   ├── Pet, EmberArt      Ember's settings, growth, moods and animation
+│   │   └── EmberSprites       generated from Design/*.json
+│   ├── KindlingSpeech/        Parakeet transcriber and Apple model cleanup
+│   ├── Kindling/              the menu bar app (AppKit + SwiftUI)
+│   └── kindling-transcribe/   command line tool, used by CI to check accuracy
+├── Tests/KindlingCoreTests/   unit tests
+├── Design/                    Ember's pixel art (three styles) as JSON
+├── scripts/                   bundle, sprite generator, test-count gate
+└── .github/workflows/ci.yml   build, test, accuracy check, launch check, screenshot
+```
+
+Every change runs through CI on a macOS 26 machine: the tests, a check that no tests were deleted or skipped, a speech accuracy test (the system voice reads a sentence and the transcript must match), a launch check, and a screenshot of the app.
+
+To change Ember's art, edit a file in `Design/` and run `python3 scripts/gen-sprites.py`.
 
 ## License
 
-MIT
+MIT. The Parakeet model is licensed separately by NVIDIA under CC-BY-4.0, and FluidAudio under Apache 2.0.
