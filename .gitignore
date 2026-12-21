@@ -4,3 +4,12 @@ dist/
 *.xcodeproj
 test.log
 .DS_Store
+
+# Signing keys never belong in the repo.
+*.p12
+*.key
+*.pem
+*.cer
+*.crt
+password.txt
+Kindling Signing/

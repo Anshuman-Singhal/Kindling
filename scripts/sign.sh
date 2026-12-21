@@ -19,11 +19,13 @@ if [ -n "${KINDLING_SIGNING_P12:-}" ]; then
   KCPASS="$(openssl rand -hex 12)"
   trap 'security delete-keychain "${KC}" >/dev/null 2>&1 || true; rm -rf "${WORK}"' EXIT
 
-  printf '%s' "${KINDLING_SIGNING_P12}" | base64 --decode > "${WORK}/cert.p12"
+  # Pasted secrets can pick up a stray line break or space; neither belongs in them.
+  printf '%s' "${KINDLING_SIGNING_P12}" | tr -d ' \r\n\t' | base64 --decode > "${WORK}/cert.p12"
+  P12_PASS="$(printf '%s' "${KINDLING_SIGNING_PASSWORD:-}" | tr -d ' \r\n\t')"
   security create-keychain -p "${KCPASS}" "${KC}"
   security set-keychain-settings "${KC}"
   security unlock-keychain -p "${KCPASS}" "${KC}"
-  security import "${WORK}/cert.p12" -k "${KC}" -P "${KINDLING_SIGNING_PASSWORD:-}" -T /usr/bin/codesign >/dev/null
+  security import "${WORK}/cert.p12" -k "${KC}" -P "${P12_PASS}" -T /usr/bin/codesign >/dev/null
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KCPASS}" "${KC}" >/dev/null
   security list-keychains -d user -s "${KC}" $(security list-keychains -d user | tr -d '"')
 

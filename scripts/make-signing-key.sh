@@ -31,7 +31,7 @@ CNF
   PASS="$(/usr/bin/openssl rand -hex 16)"
   /usr/bin/openssl pkcs12 -export -inkey kindling.key -in kindling.crt \
     -name "Kindling Code Signing" -out kindling.p12 -passout "pass:${PASS}"
-  printf '%s\n' "${PASS}" > password.txt
+  printf '%s' "${PASS}" > password.txt
   chmod 600 kindling.key kindling.p12 password.txt
   echo "Made your signing certificate in: ${DIR}"
 else
