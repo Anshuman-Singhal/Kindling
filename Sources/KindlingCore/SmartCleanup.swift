@@ -2,8 +2,12 @@ import Foundation
 
 /// Shared pieces for AI cleanup, whichever model runs it.
 public enum SmartCleanup {
-    /// What the model is told. Kept short: long prompts make small models worse.
-    public static let instructions = """
+    /// What the model is told at the Light level (the default). Kept short:
+    /// long prompts make small models worse.
+    public static let instructions = baseRules + "\n" + lightRule
+
+    /// Rules for every level.
+    static let baseRules = """
     You clean up dictated text. The user spoke it aloud and it was transcribed.
     Return only the final text the user meant to write. No quotes, no comments.
     Rules:
@@ -16,24 +20,42 @@ public enum SmartCleanup {
     - Fix punctuation and capitalization.
     - Format naturally: when the user lists several items ("first…, second…" or "one…, two…"), \
     write a numbered list, one item per line. Write amounts, prices, times, dates and \
-    percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
+    percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM"), \
+    and spoken symbols as symbols ("N slash A" → "N/A", "and slash or" → "and/or").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
     - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
-    - Change as little as possible. Never rephrase, reorder or swap words for synonyms: \
-    "we're having two conversations" must stay "We're having two conversations".
     """
 
-    /// Extra rule for the Thorough cleanup level.
+    /// Light: your wording, with only obvious slips fixed.
+    static let lightRule = """
+    - Fix obvious slips of the tongue: a word said twice by mistake, a false start, or a \
+    wrong word form ("by starting by explaining" → "starting by explaining", "we was" → "we were").
+    - Otherwise change as little as possible. Never rephrase working sentences, reorder or swap \
+    words for synonyms: "we're having two conversations" must stay "We're having two conversations".
+    """
+
+    /// Thorough: a careful editor's pass. Still your words and ideas, but slips,
+    /// tangled phrasing and filler are fixed so the text reads the way you meant it.
     public static let thoroughRule = """
-    - Also remove filler phrases that add nothing, like "yeah", "so", "like", "you know", \
-    "kind of", "sort of", "basically", "literally", "I guess" and "I feel like", when they are \
-    only filler. Keep them when they carry meaning ("what kind of car", "I like it").
+    - Edit like a careful editor polishing a spoken draft into clean writing, while it still \
+    sounds like the user.
+    - Also remove filler words and phrases that add nothing, like "yeah", "so", "like", "you know", \
+    "actually", "just", "really", "honestly", "kind of", "sort of", "basically", "literally", \
+    "go ahead and", "I guess" and "I feel like", when they are only filler: "I haven't actually \
+    gotten a chance" becomes "I haven't gotten a chance". Keep them when they carry meaning \
+    ("what kind of car", "I like it", "it actually worked this time"). A correction like \
+    "Monday, actually make it Tuesday" is still applied as a correction: write "Tuesday".
+    - Fix verbal slips so the text says what the user clearly meant: doubled or misplaced words, \
+    false starts, tangled phrasing and broken grammar. For example "work with me through this by \
+    starting by explaining everything" becomes "work through this with me, starting by explaining \
+    everything", and "we was going" becomes "we were going".
+    - Keep the user's own words, tone and order wherever they already work. Don't make it more \
+    formal, don't swap words for synonyms, and keep every idea and sentence.
     """
 
     /// The instructions plus the user's own writing style, if they set one.
     public static func instructions(style: String, thorough: Bool = false) -> String {
-        var text = instructions
-        if thorough { text += "\n" + thoroughRule }
+        var text = thorough ? baseRules + "\n" + thoroughRule : instructions
         let s = style.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.isEmpty { text += "\n- Follow the user's writing style: \(s.prefix(400))" }
         return text
@@ -87,11 +109,31 @@ public enum SmartCleanup {
         "first", "firstly", "second", "secondly", "third", "bullet",
         "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents", "o'clock", "pm", "am"]
 
-    /// Whether to run the AI cleanup at all for this dictation.
+    /// Light runs the model on longer dictations too, where slips are likely.
+    static let lightModelWords = 25
+
+    /// Whether to run the AI cleanup at all for this dictation. Thorough runs it
+    /// on almost everything. Light runs it when there's something to fix: a spoken
+    /// correction, a list or amount, a likely slip, or a long dictation.
     public static func needsModel(_ transcript: String, style: String = "", thorough: Bool = false) -> Bool {
         if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
-        if thorough && WordErrorRate.words(transcript).count >= 3 { return true }
-        return WordErrorRate.words(transcript).contains { modelCues.contains($0) }
+        let words = WordErrorRate.words(transcript)
+        if thorough && words.count >= 3 { return true }
+        if words.count >= lightModelWords || hasLikelySlip(words) { return true }
+        return words.contains { modelCues.contains($0) }
+    }
+
+    /// The same word again one or two words later, like "by starting by". (Right next
+    /// to each other is a stutter, which the rules already fix.)
+    static func hasLikelySlip(_ words: [String]) -> Bool {
+        for i in words.indices {
+            var j = i + 2
+            while j <= i + 3, j < words.count {
+                if words[i] == words[j] { return true }
+                j += 1
+            }
+        }
+        return false
     }
 
     /// Words the model may legitimately drop or turn into digits and list numbers.
@@ -145,26 +187,31 @@ public enum SmartCleanup {
     /// Keeps at least 85% of your words (formatting words aside) and adds almost none.
     /// Words Thorough may take out as filler.
     static let fillerPhraseWords: Set<String> = ["yeah", "so", "like", "you", "know", "kind", "sort", "of",
-        "basically", "literally", "i", "guess", "feel", "just", "really", "okay", "ok", "right", "well"]
+        "basically", "literally", "i", "guess", "feel", "just", "really", "okay", "ok", "right", "well",
+        "actually", "honestly", "go", "ahead"]
 
     static func isTidyUp(inWords: [String], outWords: [String], thorough: Bool = false) -> Bool {
         let content = inWords.filter {
             !TextCleaner.fillers.contains($0) && !formatWords.contains($0) && !(thorough && fillerPhraseWords.contains($0))
         }
+        // Thorough may untangle a phrase ("by starting by" → "starting by"), so it gets a little more room.
+        let minKept = thorough ? 0.8 : 0.85
+        let maxAdded = thorough ? 0.2 : 0.12
         let outSet = Set(outWords)
         if !content.isEmpty {
             let kept = content.filter { outSet.contains($0) }.count
-            if Double(kept) / Double(content.count) < 0.85 { return false }
+            if Double(kept) / Double(content.count) < minKept { return false }
         }
         let said = Set(inWords)
         let added = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) && !formatWords.contains($0) }.count
-        return outWords.isEmpty || Double(added) / Double(outWords.count) <= 0.12
+        return outWords.isEmpty || Double(added) / Double(outWords.count) <= maxAdded
     }
 
     /// Phrases that mean the speaker took something back, so a bigger cut is expected.
     /// "actually" or "wait" alone doesn't count: people say those in normal sentences.
     static let correctionCues = ["scratch that", "delete that", "strike that", "never mind", "nevermind",
-                                 "i mean", "make that", "change that", "actually no", "actually wait",
+                                 "i mean", "i meant", "make that", "make it", "change that", "change it to",
+                                 "actually no", "actually wait", "actually make", "or rather",
                                  "wait no", "no wait"]
 
     /// The result must keep at least 75% of what was said (fillers aside).

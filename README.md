@@ -65,7 +65,7 @@ Step by step:
 
 ## Install
 
-You need a Mac with Apple silicon (M1 or newer) running macOS 14 or later. Smart Cleanup needs macOS 26 with Apple Intelligence turned on; everything else works without it.
+Kindling is a Mac app only: it doesn't run on Windows or Linux. You need a Mac with Apple silicon (M1 or newer) running macOS 14 or later. Smart Cleanup needs macOS 26 with Apple Intelligence turned on; everything else works without it.
 
 **Option 1: the installer (most people)**
 
@@ -96,10 +96,10 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 
 ## Using it
 
-- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels. On a Windows keyboard, use **Ctrl + Windows key**, the same two keys at the bottom left. Both work by default; pick one in Settings.
+- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels. If you plug a Windows keyboard into your Mac, use **Ctrl + Windows key**, the same two keys at the bottom left. Both work by default; pick one in Settings.
 - **Screen Words:** names and terms already on your screen are spelled the way they appear there. Reply to a thread with Arjun in it and "Erjan" comes out "Arjun"; say "fetch user prefs" in a file that uses `fetchUserPrefs` and you get `fetchUserPrefs`. It only changes a word when it's a close, clear match, never changes everyday words, and leaves it alone when two words on screen sound alike. Your Personal Words always win. Nothing is saved, and password fields and password managers are never read. Turn it off in Settings.
 - **Settings** (menu → Settings…, or ⌘,): all the on/off switches in one window: the dictation keys, Smart Cleanup, Screen Words, Match the App, Learn My Corrections, Edit by Voice, Live Text, Hide Ember in Full Screen, Sounds, Open at Login and automatic updates.
-- **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
+- **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". Say "slash" for a slash: "N slash A" gives N/A, "and slash or" gives and/or. With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
 - **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.
 - **Ember's Room** (menu bar flame → Ember's Room): dress Ember up. There are 10 colors, 16 things to wear (beanie, bow, cat ears, bandana, scarf, glasses, sunglasses, bow tie, top hat, party hat, headphones, flower crown, winter hat, crown, wizard hat, halo), 12 trinkets to keep nearby (star, leaf, heart, cocoa mug, book, marshmallow, music note, moon, cactus, rubber duck, snowflake, gem) and 4 effects (sparkles, hearts, snow, fireflies). You can also choose when Ember shows up (while you talk, always, or never) and its size. Ember steps aside while any app is full screen, like a movie or slides (on by default; switch it off in Settings). Ember grows as you dictate, and new things unlock as it levels up.
 - **Personal Words & Style** (menu bar flame → Personal Words & Style…): one word per line to always spell it that way, or `what it hears -> what you want`. Under Writing Style, describe how you like to write ("casual, no exclamation marks") and Smart Cleanup follows it.
@@ -107,14 +107,14 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **Edit by voice:** select some text, hold the keys and say what to do, like "make this friendlier" or "turn this into bullet points". Kindling rewrites the selection in place. Needs Smart Cleanup (Apple Intelligence). Turn it off in Settings.
 - **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out. It only counts when said on its own, at the start or after a pause like a comma or full stop, so "and I'll send it" stays text. In double-tap mode, say "send it" and pause: a Send badge appears, the dictation ends by itself, and your message goes out (the words "send it" never land in your text).
 - **Stats** (menu → Stats…): total words, time saved, words per minute and your streak, a chart of words by day, month or year (hover a bar for its number), when in the day you talk most, your dictation counts and lengths, and Ember's level.
-- **Cleanup level** (Personal Words & Style): Light keeps your phrasing, “yeah” and “kind of” included. Thorough also trims filler phrases like “you know”, “kind of” and “basically”.
+- **Cleanup level** (Personal Words & Style): **Light** (the default) keeps your phrasing and fixes only obvious slips, like a word said twice or “we was”. **Thorough** is a full editing pass: it fixes slips and tangled phrasing so the text says what you meant (“work with me through this by starting by explaining” becomes “work through this with me, starting by explaining”), and drops filler like “actually”, “go ahead and”, “you know” and “kind of” when it adds nothing. Both follow spoken corrections (“Monday, actually make it Tuesday” gives “Tuesday”), and neither summarizes, swaps in fancier words or drops a sentence. Both use Apple's on-device model, so they need Smart Cleanup on.
 - **Open at login:** on by default after setup; change it in Settings or in System Settings → General → Login Items.
 - **Match the app you're in** (on by default, in Settings): in Terminal your words read like a command (no capital, no period), in chat apps a message has no closing period (periods between sentences stay), and in code editors short phrases have none either. Smart Cleanup also knows which kind of app you're in. Hold-to-talk and double-tap go through exactly the same cleanup, Screen Words and app matching.
 - **History** (menu → History…): your last 100 dictations, kept only on your Mac, with copy buttons. Turn it off or clear it there.
 - **Progress cards:** the top of the menu shows this week at a glance. Now and then after a dictation, a small card above Ember marks a milestone, a new level or your streak, with a soft chime.
 - **Live text:** in double-tap mode, your words show up at the bottom of the screen as you talk, so you can see it's keeping up. The finished, cleaned-up text is typed once when you stop. Hold-to-talk stays quiet. Turn it off in Settings.
 - **Sounds:** a soft tick when Kindling starts listening, a pop when it pastes, a whoosh when "send it" sends, a low click when you cancel with Esc, and a soft thud if it didn't catch anything. Turn them off in Settings.
-- **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in Settings.
+- **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun" (or fix a few words into one, like "N slash A" into "N/A"), a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in Settings.
 - **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
 
 ## Updates
