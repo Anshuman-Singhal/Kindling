@@ -37,8 +37,10 @@ do {
 
     if let expected = value(after: "--expect") {
         let maxWER = Double(value(after: "--max-wer") ?? "0.1") ?? 0.1
-        let wer = WordErrorRate.rate(reference: expected, hypothesis: text)
-        print(String(format: "word error rate: %.3f (allowed %.3f)", wer, maxWER))
+        // With --clean, score the cleaned text, so cleanup can't quietly drop words.
+        let scored = args.contains("--clean") ? TextCleaner.clean(text) : text
+        let wer = WordErrorRate.rate(reference: expected, hypothesis: scored)
+        print(String(format: "word error rate%@: %.3f (allowed %.3f)", args.contains("--clean") ? " after cleanup" : "", wer, maxWER))
         exit(wer <= maxWER ? 0 : 1)
     }
 } catch {

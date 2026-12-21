@@ -27,6 +27,15 @@ jobs:
           say -o /tmp/speech.aiff "$SENTENCE"
           "$(swift build -c release --show-bin-path)/kindling-transcribe" /tmp/speech.aiff --expect "$SENTENCE" --max-wer 0.15
 
+      - name: Speech accuracy on a long dictation
+        run: |
+          # About 45 seconds of speech: longer than one pass of the model, so this
+          # checks that nothing is dropped where the audio is split.
+          PASSAGE="Hi everyone, here is the plan for next week. On Monday we finish the design review and send the notes to the client by the end of the day. On Tuesday the engineers start on the new search page, and Priya will pair with Sam on the database changes. Wednesday is the all hands meeting at ten in the morning, so please keep that hour free. On Thursday we test everything on phones and tablets, and on Friday we ship the update if the tests look good. If anything slips, tell me early so we can move the launch to the following Monday without any surprises."
+          say -o /tmp/long.aiff "$PASSAGE"
+          "$(swift build -c release --show-bin-path)/kindling-transcribe" /tmp/long.aiff --expect "$PASSAGE" --max-wer 0.10
+          "$(swift build -c release --show-bin-path)/kindling-transcribe" /tmp/long.aiff --expect "$PASSAGE" --max-wer 0.12 --clean
+
       - name: Install the disk image tool
         run: brew install create-dmg || true
 

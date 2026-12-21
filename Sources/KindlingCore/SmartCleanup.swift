@@ -16,6 +16,7 @@ public enum SmartCleanup {
     write a numbered list, one item per line. Write amounts, prices, times, dates and \
     percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
+    - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
     """
 
     /// The instructions plus the user's own writing style, if they set one.
@@ -84,7 +85,26 @@ public enum SmartCleanup {
         // Most words in the result should come from what was said.
         let said = Set(inWords)
         let new = outWords.filter { !said.contains($0) }.count
-        return outWords.isEmpty || Double(new) / Double(outWords.count) <= 0.34
+        if !outWords.isEmpty, Double(new) / Double(outWords.count) > 0.34 { return false }
+        // Nothing big may go missing. Small models like to summarize long dictations.
+        return keepsEnough(inWords: inWords, outWords: outWords, input: input)
+    }
+
+    /// Phrases that mean the speaker took something back, so a bigger cut is expected.
+    static let correctionCues = ["actually", "wait", "scratch that", "delete that", "strike that",
+                                 "i mean", "make that", "change that", "never mind", "nevermind"]
+
+    /// The result must keep most of what was said (fillers aside): 75% of the
+    /// words normally, 45% when the speaker corrected themselves. Short
+    /// dictations are exempt, since formatting ("five thousand dollars" → "$5,000")
+    /// can shrink them a lot.
+    static func keepsEnough(inWords: [String], outWords: [String], input: String) -> Bool {
+        let spoken = inWords.filter { !TextCleaner.fillers.contains($0) }
+        guard spoken.count >= 12 else { return true }
+        let lower = input.lowercased()
+        let corrected = correctionCues.contains { lower.contains($0) }
+        let keep = corrected ? 0.45 : 0.75
+        return Double(outWords.count) >= keep * Double(spoken.count)
     }
 
     /// Strips quotes or a label the model may wrap its answer in.
