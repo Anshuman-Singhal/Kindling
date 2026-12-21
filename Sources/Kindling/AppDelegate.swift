@@ -69,11 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if CommandLine.arguments.contains("--demo") {
-            // Used by CI to take screenshots: show Ember, the room and the setup at once.
-            pet.settings.presence = .always
-            openRoom()
-            openSetup()
-            barPanel.show()
+            runDemo()
         } else if !setupDone {
             openSetup()
         } else if !HotkeyMonitor.hasAccessibilityAccess {
@@ -198,6 +194,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 MainActor.assumeIsolated { self?.updatePresence() }
             }
         }
+    }
+
+    /// Used by CI to take a screenshot: the room and setup side by side,
+    /// with Ember and the listening bar on screen as if you were talking.
+    private func runDemo() {
+        openRoom()
+        openSetup()
+        if let screen = NSScreen.main?.visibleFrame {
+            roomWindow?.setFrameTopLeftPoint(NSPoint(x: screen.minX + 40, y: screen.maxY - 20))
+            setupWindow?.setFrameTopLeftPoint(NSPoint(x: screen.minX + 540, y: screen.maxY - 20))
+        }
+        for level in [0.2, 0.5, 0.8, 0.4, 0.9, 0.6, 0.3, 0.7, 0.5] as [Float] { pet.push(level: level) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.state = .listening }
     }
 
     // MARK: Windows
