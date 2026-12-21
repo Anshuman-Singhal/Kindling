@@ -39,7 +39,8 @@ jobs:
           echo "Kindling is running"
           # Idle cost: after startup settles, Kindling should use almost no CPU.
           sleep 20
-          CPU=$(ps -o %cpu= -p "$PID" | tr -d ' ')
+          # Second top sample = CPU use over the last 5 seconds only.
+          CPU=$(top -l 2 -s 5 -pid "$PID" -stats cpu | tail -1 | tr -d ' ')
           MEM=$(ps -o rss= -p "$PID" | tr -d ' ')
           echo "idle CPU: ${CPU}%  memory: $((MEM / 1024)) MB"
           kill "$PID"
