@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updater = Updater()
     private let updateCard = CardController()
     private let momentCard = CardController()
+    private let noticeCard = CardController()
+    private var askedForKeyboardAccess = false
     /// After restarting into a new version, the update card stays until speech is ready.
     private var showingUpdatedNotice = false
     private let history = HistoryStore()
@@ -230,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     // Edit Mode: text was selected and you said an instruction.
                     if let selected = selectionAtStart, !selected.isEmpty, SmartCleanup.isEditInstruction(heard),
                        let edited = await AppleCleaner.edit(selected, instruction: words.apply(to: heard)) {
-                        Paster.paste(edited)
+                        if !Paster.paste(edited) { showCantType() }
                         Sounds.done()
                         pet.liveText = ""
                         pet.didPaste(edited)
@@ -259,6 +261,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             corrections.watch(pasted: text)
                             // A beat for the app to take the paste (chat apps read it a moment later).
                             if pressReturn { Paster.pressReturn(after: 0.35) }
+                        } else {
+                            showCantType()
                         }
                         if pressReturn { Sounds.sent() } else { Sounds.done() }
                         let wordsBefore = pet.settings.wordsDictated
@@ -332,6 +336,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             m.title = "Downloading update… 45%"; m.detail = "5.2 of 11.6 MB"; m.progress = 0.45
             self.updateCard.show(below: self.menuBarAnchor())
             self.showMoment(.milestone(words: 750), seconds: nil)
+
+            // A sample week, to show the stats card from the menu.
+            let sample = "the quick brown fox jumps over the lazy dog "
+            for (back, repeats) in [(6, 9), (5, 14), (4, 6), (3, 18), (2, 11), (1, 15), (0, 21)] {
+                let date = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
+                self.history.add(String(repeating: sample, count: repeats), seconds: Double(repeats) * 3.2, date: date)
+            }
+            let stats = NSWindow(contentViewController: NSHostingController(
+                rootView: StatsMenuView(pet: self.pet, history: self.history).background(.regularMaterial)))
+            stats.styleMask = [.borderless]
+            stats.isReleasedWhenClosed = false
+            if let screen = NSScreen.main?.visibleFrame {
+                stats.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 330, y: screen.maxY - 150))
+            }
+            stats.orderFrontRegardless()
         }
     }
 
@@ -439,6 +458,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.detail = "All set. Your words, history and stats carried over."
         updateCard.show(below: menuBarAnchor(), for: 5)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.5) { [weak self] in self?.showingUpdatedNotice = false }
+    }
+
+    /// Kindling couldn't type because macOS hasn't given it keyboard access
+    /// (this happens after each update). Say so plainly, instead of failing silently.
+    private func showCantType() {
+        let m = noticeCard.model
+        m.icon = "exclamationmark.triangle.fill"
+        m.tint = .orange
+        m.title = "Kindling can't type yet"
+        m.detail = "Your text is copied, so press ⌘V. Then switch Kindling on in Privacy & Security → Accessibility."
+        m.progress = nil
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        noticeCard.show(above: NSPoint(x: screen.midX, y: screen.minY + 56), for: 9)
+        Sounds.missed()
+        if !askedForKeyboardAccess {
+            askedForKeyboardAccess = true
+            openSetup()
+            setup.step = 2
+        }
     }
 
     /// Just under the flame in the menu bar.

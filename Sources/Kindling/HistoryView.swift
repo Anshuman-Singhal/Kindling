@@ -23,8 +23,8 @@ final class HistoryStore: ObservableObject {
         }
     }
 
-    func add(_ text: String, seconds: Double) {
-        log.add(.init(date: Date(), text: text, seconds: seconds), keepText: keepHistory)
+    func add(_ text: String, seconds: Double, date: Date = Date()) {
+        log.add(.init(date: date, text: text, seconds: seconds), keepText: keepHistory)
         save()
     }
 
