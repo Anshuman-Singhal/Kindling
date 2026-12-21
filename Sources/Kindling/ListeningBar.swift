@@ -30,7 +30,7 @@ struct ListeningBar: View {
     private var bar: some View {
         let ramp = EmberColors.ramp(model.settings.palette)
         let inner = Color(hex: ramp.c), outer = Color(hex: ramp.b)
-        HStack(spacing: 3) {
+        return HStack(spacing: 3) {
             if model.state == .transcribing {
                 TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
                     let t = ctx.date.timeIntervalSinceReferenceDate
