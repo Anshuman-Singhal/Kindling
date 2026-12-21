@@ -38,9 +38,19 @@ final class PetTests: XCTestCase {
         pet.palette = .violet
         pet.accessory = .scarf
         pet.trinket = .leaf
+        pet.effect = .snow
         pet.positionX = 120; pet.positionY = 80
         pet.wordsDictated = 42
         XCTAssertEqual(PetSettings.decode(pet.encoded()), pet)
+    }
+
+    func testOldSavedSettingsStillLoad() {
+        // Settings saved by an earlier version, with a field that no longer exists.
+        let old = Data(#"{"palette":"ocean","accessory":"scarf","trinket":"leaf","size":"large","style":"wisp","wordsDictated":12}"#.utf8)
+        let pet = PetSettings.decode(old)
+        XCTAssertEqual(pet.palette, .ocean)
+        XCTAssertEqual(pet.accessory, .scarf)
+        XCTAssertEqual(pet.wordsDictated, 12)
     }
 
     func testBadSavedDataGivesDefaults() {
@@ -68,7 +78,13 @@ final class PetTests: XCTestCase {
         for a in PetSettings.Accessory.allCases { XCTAssertLessThanOrEqual(PetGrowth.unlockLevel(a), top) }
         for t in PetSettings.Trinket.allCases { XCTAssertLessThanOrEqual(PetGrowth.unlockLevel(t), top) }
         for p in PetSettings.Palette.allCases { XCTAssertLessThanOrEqual(PetGrowth.unlockLevel(p), top) }
+        for e in PetSettings.Effect.allCases { XCTAssertLessThanOrEqual(PetGrowth.unlockLevel(e), top) }
         XCTAssertEqual(PetGrowth.unlockLevel(PetSettings.Palette.ember), 1, "the default look is always available")
+        XCTAssertEqual(PetGrowth.unlockLevel(PetSettings.Accessory.none), 1)
+        XCTAssertEqual(PetGrowth.unlockLevel(PetSettings.Trinket.none), 1)
+        XCTAssertEqual(PetGrowth.unlockLevel(PetSettings.Effect.none), 1)
+        // Plenty to play with from day one.
+        XCTAssertGreaterThanOrEqual(PetSettings.Accessory.allCases.filter { PetGrowth.unlockLevel($0) == 1 }.count, 5)
     }
 
     func testMoods() {

@@ -3,46 +3,70 @@ import Foundation
 /// Everything you can change about Ember, saved between launches.
 public struct PetSettings: Codable, Equatable, Sendable {
     public enum Palette: String, Codable, CaseIterable, Sendable {
-        case ember, ocean, forest, violet, gold, frost
-        public var title: String {
-            switch self {
-            case .ember: return "Ember"
-            case .ocean: return "Ocean"
-            case .forest: return "Forest"
-            case .violet: return "Violet"
-            case .gold: return "Gold"
-            case .frost: return "Frost"
-            }
-        }
+        case ember, ocean, forest, rose, mint, violet, sunset, gold, frost, midnight
+        public var title: String { rawValue.capitalized }
     }
 
     public enum Accessory: String, Codable, CaseIterable, Sendable {
-        case none, beanie, topHat, scarf, glasses, crown, headphones
+        case none, beanie, bow, bandana, catEars, scarf
+        case glasses, sunglasses, bowtie
+        case topHat, partyHat
+        case headphones, flowerCrown, santaHat
+        case crown, wizardHat
+        case halo
         public var title: String {
             switch self {
             case .none: return "None"
             case .beanie: return "Beanie"
-            case .topHat: return "Top hat"
+            case .bow: return "Bow"
+            case .bandana: return "Bandana"
+            case .catEars: return "Cat ears"
             case .scarf: return "Scarf"
             case .glasses: return "Glasses"
-            case .crown: return "Crown"
+            case .sunglasses: return "Sunglasses"
+            case .bowtie: return "Bow tie"
+            case .topHat: return "Top hat"
+            case .partyHat: return "Party hat"
             case .headphones: return "Headphones"
+            case .flowerCrown: return "Flower crown"
+            case .santaHat: return "Winter hat"
+            case .crown: return "Crown"
+            case .wizardHat: return "Wizard hat"
+            case .halo: return "Halo"
             }
         }
     }
 
     public enum Trinket: String, Codable, CaseIterable, Sendable {
-        case none, star, leaf, moon, mug, marshmallow
+        case none, star, leaf, heart
+        case mug, book
+        case marshmallow, musicNote
+        case moon, cactus
+        case duck, snowflake
+        case gem
         public var title: String {
             switch self {
             case .none: return "None"
             case .star: return "Star"
             case .leaf: return "Leaf"
-            case .moon: return "Moon"
+            case .heart: return "Heart"
             case .mug: return "Cocoa mug"
+            case .book: return "Book"
             case .marshmallow: return "Marshmallow"
+            case .musicNote: return "Music note"
+            case .moon: return "Moon"
+            case .cactus: return "Cactus"
+            case .duck: return "Duck"
+            case .snowflake: return "Snowflake"
+            case .gem: return "Gem"
             }
         }
+    }
+
+    /// Little particles around Ember while it's active.
+    public enum Effect: String, Codable, CaseIterable, Sendable {
+        case none, sparkles, hearts, snow, fireflies
+        public var title: String { rawValue.capitalized }
     }
 
     public enum Size: String, Codable, CaseIterable, Sendable {
@@ -68,22 +92,10 @@ public struct PetSettings: Codable, Equatable, Sendable {
         }
     }
 
-    /// Ember's body shape. Three original designs.
-    public enum Style: String, Codable, CaseIterable, Sendable {
-        case cozy, sleek, wisp
-        public var title: String {
-            switch self {
-            case .cozy: return "Cozy"
-            case .sleek: return "Sleek"
-            case .wisp: return "Wisp"
-            }
-        }
-    }
-
-    public var style: Style = .cozy
     public var palette: Palette = .ember
     public var accessory: Accessory = .none
     public var trinket: Trinket = .none
+    public var effect: Effect = .none
     public var size: Size = .medium
     public var presence: Presence = .whileDictating
     /// The small bar at the bottom of the screen while you dictate.
@@ -96,6 +108,35 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var wordsDictated = 0
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case palette, accessory, trinket, effect, size, presence, showListeningBar
+        case positionX, positionY, snoozedUntil, wordsDictated
+    }
+
+    /// Reads saved settings field by field, so settings from an older or newer
+    /// version still load: anything missing or unknown keeps its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            let found: T?? = try? c.decodeIfPresent(T.self, forKey: key)
+            return found.flatMap { $0 } ?? fallback
+        }
+        palette = get(.palette, palette)
+        accessory = get(.accessory, accessory)
+        trinket = get(.trinket, trinket)
+        effect = get(.effect, effect)
+        size = get(.size, size)
+        presence = get(.presence, presence)
+        showListeningBar = get(.showListeningBar, showListeningBar)
+        let px: Double?? = try? c.decodeIfPresent(Double.self, forKey: .positionX)
+        let py: Double?? = try? c.decodeIfPresent(Double.self, forKey: .positionY)
+        let until: Date?? = try? c.decodeIfPresent(Date.self, forKey: .snoozedUntil)
+        positionX = px.flatMap { $0 }
+        positionY = py.flatMap { $0 }
+        snoozedUntil = until.flatMap { $0 }
+        wordsDictated = get(.wordsDictated, wordsDictated)
+    }
 
     public func isSnoozed(at now: Date) -> Bool {
         guard let until = snoozedUntil else { return false }
@@ -147,30 +188,42 @@ public enum PetGrowth {
     /// The level that unlocks each item. Everything else is free from the start.
     public static func unlockLevel(_ accessory: PetSettings.Accessory) -> Int {
         switch accessory {
-        case .crown: return 5
-        case .headphones: return 4
-        case .topHat: return 3
-        case .glasses: return 2
-        default: return 1
+        case .none, .beanie, .bow, .bandana, .catEars, .scarf: return 1
+        case .glasses, .sunglasses, .bowtie: return 2
+        case .topHat, .partyHat: return 3
+        case .headphones, .flowerCrown, .santaHat: return 4
+        case .crown, .wizardHat: return 5
+        case .halo: return 6
         }
     }
 
     public static func unlockLevel(_ trinket: PetSettings.Trinket) -> Int {
         switch trinket {
-        case .marshmallow: return 6
-        case .moon: return 4
-        case .mug: return 3
-        case .star: return 2
-        default: return 1
+        case .none, .star, .leaf, .heart: return 1
+        case .mug, .book: return 2
+        case .marshmallow, .musicNote: return 3
+        case .moon, .cactus: return 4
+        case .duck, .snowflake: return 5
+        case .gem: return 6
         }
     }
 
     public static func unlockLevel(_ palette: PetSettings.Palette) -> Int {
         switch palette {
-        case .frost: return 5
+        case .ember, .ocean, .forest, .rose: return 1
+        case .mint: return 2
+        case .violet, .sunset: return 3
         case .gold: return 4
-        case .violet: return 3
-        default: return 1
+        case .frost, .midnight: return 5
+        }
+    }
+
+    public static func unlockLevel(_ effect: PetSettings.Effect) -> Int {
+        switch effect {
+        case .none, .sparkles: return 1
+        case .hearts: return 2
+        case .snow: return 3
+        case .fireflies: return 4
         }
     }
 }

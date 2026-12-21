@@ -10,14 +10,8 @@ struct RoomView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header(level: level)
-                section("Style") {
-                    Picker("", selection: $model.settings.style) {
-                        ForEach(PetSettings.Style.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented).labelsHidden()
-                }
                 section("Color") {
-                    HStack(spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 8), count: 5), alignment: .leading, spacing: 8) {
                         ForEach(PetSettings.Palette.allCases, id: \.self) { p in
                             swatch(p, locked: PetGrowth.unlockLevel(p) > level)
                         }
@@ -34,6 +28,12 @@ struct RoomView: View {
                           unlock: PetGrowth.unlockLevel, title: \.title) { t in
                         var s = model.settings; s.trinket = t; return s
                     } pick: { model.settings.trinket = $0 }
+                }
+                section("Effect") {
+                    chips(PetSettings.Effect.allCases, selected: model.settings.effect, level: level,
+                          unlock: PetGrowth.unlockLevel, title: \.title) { e in
+                        var s = model.settings; s.effect = e; return s
+                    } pick: { model.settings.effect = $0 }
                 }
                 section("On screen") {
                     VStack(alignment: .leading, spacing: 10) {

@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag like v1.0.0 to publish Kindling.zip on the repo's Releases page.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run tests
+        run: swift test 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
+
+      - name: Tests were not deleted or skipped
+        run: scripts/check-test-count.sh test.log
+
+      - name: Build Kindling.app
+        run: scripts/bundle.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          **Download [Kindling.zip](https://github.com/${{ github.repository }}/releases/latest/download/Kindling.zip)**, unzip it, and drag Kindling.app into Applications. See the README for the full setup.
+
+          Kindling isn't signed by Apple yet, so the first time you open it, go to System Settings → Privacy & Security and click Open Anyway.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/Kindling.zip --title "Kindling $GITHUB_REF_NAME" --notes-file notes.md --verify-tag

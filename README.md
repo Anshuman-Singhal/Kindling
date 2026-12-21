@@ -2,7 +2,7 @@
 
 A small, free dictation app for the Mac menu bar, with a pixel-art flame called **Ember** for company. You talk, and clean, punctuated text appears wherever you're typing. Everything runs on your own Mac: no account, no subscription, no internet needed after the first launch.
 
-![Ember's three styles](Design/ember-styles.png)
+![Ember in different colors, outfits and trinkets](Design/ember-wardrobe.png)
 
 ## How it works, in plain words
 
@@ -65,23 +65,28 @@ Step by step:
 
 ## Install
 
-1. Download **Kindling.zip** from the latest successful run on the [Actions tab](../../actions) (scroll to **Artifacts**; you need to be signed in to GitHub). Unzip it until you see **Kindling.app**, and drag it into **Applications**.
-2. Open Kindling. Because it isn't signed by Apple, macOS stops it the first time: open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
-3. The short setup guide opens. It walks you through:
+You need a Mac with Apple silicon (M1 or newer) running macOS 14 or later. Smart Cleanup needs macOS 26 with Apple Intelligence turned on; everything else works without it.
+
+1. **Download** [Kindling.zip](https://github.com/Anshuman-Singhal/kindling/releases/latest/download/Kindling.zip) from the [latest release](https://github.com/Anshuman-Singhal/kindling/releases/latest).
+2. **Unzip it** (double-click) and drag **Kindling.app** into your **Applications** folder.
+3. **Open Kindling.** Kindling isn't signed by Apple yet, so macOS stops it the first time. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. (Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Kindling.app`.)
+4. **Follow the short setup guide** that opens. It walks you through:
    - **Microphone:** click Allow.
    - **Keyboard access:** turn Kindling on under **Privacy & Security → Accessibility**. This lets it notice the hotkey and type for you.
    - **The Fn key:** if the emoji picker pops up when you press Fn, set **Keyboard → Press 🌐 key to → Do Nothing**.
    - **The speech model:** it downloads in the background (about 0.5 GB).
    - **Try it:** a box to dictate into, and a link to Ember's Room.
 
-Each new build is signed differently, so after updating you may need to switch Kindling off and on again under Accessibility.
+Look for the little flame in your menu bar: that's Kindling. To update later, download the new release and replace the app. Each build is signed differently, so after updating, switch Kindling off and on again under **Privacy & Security → Accessibility**.
+
+To uninstall, quit Kindling from its menu and move it to the Trash. The speech model lives in `~/Library/Application Support/FluidAudio` if you want to remove it too.
 
 ## Using it
 
 - **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels.
 - **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
 - **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.
-- **Ember's Room** (menu bar flame → Ember's Room): pick a style (Cozy, Sleek or Wisp), a color, something to wear and a trinket to keep nearby; choose when Ember shows up (while you talk, always, or never) and its size. Ember grows as you dictate, and new colors and items unlock as it levels up.
+- **Ember's Room** (menu bar flame → Ember's Room): dress Ember up. There are 10 colors, 16 things to wear (beanie, bow, cat ears, bandana, scarf, glasses, sunglasses, bow tie, top hat, party hat, headphones, flower crown, winter hat, crown, wizard hat, halo), 12 trinkets to keep nearby (star, leaf, heart, cocoa mug, book, marshmallow, music note, moon, cactus, rubber duck, snowflake, gem) and 4 effects (sparkles, hearts, snow, fireflies). You can also choose when Ember shows up (while you talk, always, or never) and its size. Ember grows as you dictate, and new things unlock as it levels up.
 - **Personal Words** (menu bar flame → Personal Words): one word per line to always spell it that way, or `what it hears -> what you want`.
 - **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
 
@@ -108,20 +113,23 @@ Kindling/
 │   │   ├── SmartCleanup       prompt and safety check for the AI cleanup
 │   │   ├── WordList           personal words
 │   │   ├── PasteText          spacing and clipboard rules
-│   │   ├── Pet, EmberArt      Ember's settings, growth, moods and animation
+│   │   ├── Pet, EmberArt      Ember's settings, wardrobe, growth, moods and animation
 │   │   └── EmberSprites       generated from Design/*.json
 │   ├── KindlingSpeech/        Parakeet transcriber and Apple model cleanup
 │   ├── Kindling/              the menu bar app (AppKit + SwiftUI)
 │   └── kindling-transcribe/   command line tool, used by CI to check accuracy
 ├── Tests/KindlingCoreTests/   unit tests
-├── Design/                    Ember's pixel art (three styles) as JSON
+├── Design/                    Ember's pixel art as JSON, plus the wardrobe picture
 ├── scripts/                   bundle, sprite generator, test-count gate
-└── .github/workflows/ci.yml   build, test, accuracy check, launch check, screenshot
+└── .github/workflows/         ci.yml: build, test, accuracy, idle CPU, screenshot
+                               release.yml: publishes Kindling.zip when a v* tag is pushed
 ```
 
 Every change runs through CI on a macOS 26 machine: the tests, a check that no tests were deleted or skipped, a speech accuracy test (the system voice reads a sentence and the transcript must match), a launch check, and a screenshot of the app.
 
-To change Ember's art, edit a file in `Design/` and run `python3 scripts/gen-sprites.py`.
+To change Ember's art, edit `Design/ember-cozy.json` and run `python3 scripts/gen-sprites.py`. Each wearable follows Ember's head, face or neck as it moves, using the offsets stored in that file.
+
+To publish a new version, push a tag such as `v1.1.0`; the release workflow builds, tests and attaches `Kindling.zip` to a new release.
 
 ## License
 
