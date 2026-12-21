@@ -105,3 +105,48 @@ final class FullScreenTests: XCTestCase {
         XCTAssertTrue(old.hideInFullScreen)
     }
 }
+
+final class StatsWindowTests: XCTestCase {
+    private let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "America/Chicago")!
+        return c
+    }()
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+
+    func testBarsPerPeriod() {
+        var log = DictationLog()
+        log.add(.init(date: date(2026, 12, 21), text: "one two three", seconds: 2), keepText: false, calendar: cal)
+        log.add(.init(date: date(2026, 11, 3), text: "four five", seconds: 2), keepText: false, calendar: cal)
+        let today = date(2026, 12, 21, 15)
+        XCTAssertEqual(log.bars(.week, today: today, calendar: cal).count, 7)
+        XCTAssertEqual(log.bars(.month, today: today, calendar: cal).count, 30)
+        let year = log.bars(.year, today: today, calendar: cal)
+        XCTAssertEqual(year.count, 12)
+        XCTAssertEqual(year.last?.words, 3)
+        XCTAssertTrue(year.last?.isCurrent ?? false)
+        XCTAssertEqual(year[10].words, 2)
+    }
+
+    func testLongestStreak() {
+        var log = DictationLog()
+        for d in [1, 2, 3, 7, 8] {
+            log.add(.init(date: date(2026, 12, d), text: "hi", seconds: 1), keepText: false, calendar: cal)
+        }
+        XCTAssertEqual(log.longestStreak(calendar: cal), 3)
+    }
+
+    func testCountsAverageLongestAndBusiestHour() {
+        var log = DictationLog()
+        log.add(.init(date: date(2026, 12, 1, 22), text: "a b c d e f", seconds: 2), keepText: false, calendar: cal)
+        log.add(.init(date: date(2026, 12, 1, 9), text: "a b", seconds: 1), keepText: false, calendar: cal)
+        XCTAssertEqual(log.dictationCount, 2)
+        XCTAssertEqual(log.averageDictation, 4)
+        XCTAssertEqual(log.longestDictation, 6)
+        XCTAssertEqual(log.busiestHour, 22)
+        XCTAssertNil(DictationLog().busiestHour)
+    }
+}

@@ -41,6 +41,9 @@ jobs:
 
       - name: Build Kindling.app
         if: steps.version.outputs.new == 'true'
+        env:
+          KINDLING_SIGNING_P12: ${{ secrets.KINDLING_SIGNING_P12 }}
+          KINDLING_SIGNING_PASSWORD: ${{ secrets.KINDLING_SIGNING_PASSWORD }}
         run: scripts/bundle.sh
 
       - name: Publish the release

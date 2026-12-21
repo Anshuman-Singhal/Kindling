@@ -26,10 +26,18 @@ public struct DictationLog: Codable, Equatable, Sendable {
     public private(set) var days: Set<String> = []
     /// Words dictated on each day ("yyyy-MM-dd"), for the weekly graph.
     public private(set) var wordsByDay: [String: Int] = [:]
+    /// Words dictated in each hour of the day (0 to 23), for "when you talk".
+    public private(set) var wordsByHour: [Int] = Array(repeating: 0, count: 24)
+    /// How many dictations, ever.
+    public private(set) var dictationCount = 0
+    /// The longest single dictation, in words.
+    public private(set) var longestDictation = 0
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case entries, totalWords, totalSeconds, days, wordsByDay }
+    enum CodingKeys: String, CodingKey {
+        case entries, totalWords, totalSeconds, days, wordsByDay, wordsByHour, dictationCount, longestDictation
+    }
 
     /// Reads history saved by any version. Older saves have no daily counts,
     /// so those are rebuilt from the dictations kept in the list.
@@ -44,6 +52,15 @@ public struct DictationLog: Codable, Equatable, Sendable {
         } else {
             for e in entries { wordsByDay[Self.dayKey(e.date, .current), default: 0] += e.words }
         }
+        // Newer numbers, rebuilt from the kept dictations when an older save lacks them.
+        if let hours = try c.decodeIfPresent([Int].self, forKey: .wordsByHour), hours.count == 24 {
+            wordsByHour = hours
+        } else {
+            for e in entries { wordsByHour[Calendar.current.component(.hour, from: e.date)] += e.words }
+        }
+        dictationCount = try c.decodeIfPresent(Int.self, forKey: .dictationCount) ?? entries.count
+        longestDictation = try c.decodeIfPresent(Int.self, forKey: .longestDictation)
+            ?? entries.map(\.words).max() ?? 0
     }
 
     public mutating func add(_ entry: Entry, keepText: Bool, calendar: Calendar = .current) {
@@ -51,6 +68,9 @@ public struct DictationLog: Codable, Equatable, Sendable {
         totalSeconds += entry.seconds
         days.insert(Self.dayKey(entry.date, calendar))
         wordsByDay[Self.dayKey(entry.date, calendar), default: 0] += entry.words
+        wordsByHour[calendar.component(.hour, from: entry.date)] += entry.words
+        dictationCount += 1
+        longestDictation = max(longestDictation, entry.words)
         trimOldDays(before: entry.date, calendar: calendar)
         if keepText {
             entries.insert(entry, at: 0)
@@ -91,6 +111,74 @@ public struct DictationLog: Codable, Equatable, Sendable {
         let current = fortnight.suffix(7).reduce(0) { $0 + $1.words }
         guard previous > 0 else { return (current, nil) }
         return (current, Int(((Double(current) - Double(previous)) / Double(previous) * 100).rounded()))
+    }
+
+    // MARK: For the Stats window
+
+    public enum Period: String, CaseIterable, Sendable {
+        case week = "Week", month = "Month", year = "Year"
+    }
+
+    /// One bar on the main chart: a day (week, month) or a month (year).
+    public struct Bar: Equatable, Sendable, Identifiable {
+        public let start: Date
+        public let words: Int
+        public let isCurrent: Bool
+        public var id: Date { start }
+    }
+
+    /// Bars for a period, oldest first: 7 days, 30 days, or 12 months.
+    public func bars(_ period: Period, today: Date = Date(), calendar: Calendar = .current) -> [Bar] {
+        switch period {
+        case .week, .month:
+            let days = lastDays(period == .week ? 7 : 30, today: today, calendar: calendar)
+            return days.map { Bar(start: $0.date, words: $0.words, isCurrent: calendar.isDate($0.date, inSameDayAs: today)) }
+        case .year:
+            let thisMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: today))!
+            return (0..<12).reversed().compactMap { back in
+                guard let start = calendar.date(byAdding: .month, value: -back, to: thisMonth),
+                      let end = calendar.date(byAdding: .month, value: 1, to: start) else { return nil }
+                var words = 0
+                var d = start
+                while d < end {
+                    words += wordsByDay[Self.dayKey(d, calendar)] ?? 0
+                    d = calendar.date(byAdding: .day, value: 1, to: d)!
+                }
+                return Bar(start: start, words: words, isCurrent: back == 0)
+            }
+        }
+    }
+
+    /// The longest run of days in a row you dictated, ever.
+    public func longestStreak(calendar: Calendar = .current) -> Int {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        let dates = days.compactMap { formatter.date(from: $0) }.sorted()
+        var best = 0, run = 0
+        var previous: Date?
+        for d in dates {
+            if let p = previous, let next = calendar.date(byAdding: .day, value: 1, to: p), calendar.isDate(next, inSameDayAs: d) {
+                run += 1
+            } else {
+                run = 1
+            }
+            best = max(best, run)
+            previous = d
+        }
+        return best
+    }
+
+    /// Average words per dictation.
+    public var averageDictation: Int {
+        dictationCount == 0 ? 0 : Int((Double(totalWords) / Double(dictationCount)).rounded())
+    }
+
+    /// The hour you dictate the most in, or nil before any dictation.
+    public var busiestHour: Int? {
+        guard let top = wordsByHour.max(), top > 0 else { return nil }
+        return wordsByHour.firstIndex(of: top)
     }
 
     /// Whether you dictated on that day.

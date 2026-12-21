@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var showingUpdatedNotice = false
     private let history = HistoryStore()
     private var historyWindow: NSWindow?
+    private var statsWindow: NSWindow?
     /// Text that was selected when you started talking, for Edit Mode.
     private var selectionAtStart: String?
     private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(updateClicked), keyEquivalent: "")
@@ -105,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.onChange = { [weak self] in self?.render(); self?.showUpdateProgress() }
         fullScreen.onChange = { [weak self] in self?.updatePresence() }
         fullScreen.start()
+        if !CommandLine.arguments.contains("--demo") { registerWithSpotlight() }
         if !CommandLine.arguments.contains("--demo") {
             updater.start(canInstallNow: { [weak self] in self?.state == .idle })
         }
@@ -160,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(item("Ember's Room…", #selector(openRoom), key: ","))
         menu.addItem(item("Personal Words & Style…", #selector(openWords)))
+        menu.addItem(item("Stats…", #selector(openStats)))
         menu.addItem(item("History…", #selector(openHistory)))
         let snoozeMenu = NSMenu()
         snoozeMenu.addItem(item("For 1 Hour", #selector(snoozeHour)))
@@ -359,14 +362,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let date = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
                 self.history.add(String(repeating: sample, count: repeats), seconds: Double(repeats) * 3.2, date: date)
             }
-            let stats = NSWindow(contentViewController: NSHostingController(
-                rootView: StatsMenuView(pet: self.pet, history: self.history).background(.regularMaterial)))
-            stats.styleMask = [.borderless]
-            stats.isReleasedWhenClosed = false
+            self.openStats()
             if let screen = NSScreen.main?.visibleFrame {
-                stats.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 330, y: screen.maxY - 150))
+                self.statsWindow?.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 660, y: screen.maxY - 10))
             }
-            stats.orderFrontRegardless()
         }
     }
 
@@ -546,6 +545,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         momentCard.show(above: base, for: seconds)
         Sounds.progress()
+    }
+
+    @objc private func openStats() {
+        if statsWindow == nil { statsWindow = makeWindow(title: "Kindling Stats", view: StatsView(pet: pet, history: history)) }
+        present(statsWindow)
+    }
+
+    /// Makes sure Spotlight and Launch Services know this copy of Kindling,
+    /// once per version, so Cmd-Space finds it however it was installed.
+    private func registerWithSpotlight() {
+        let key = "spotlightRegisteredVersion"
+        guard UserDefaults.standard.string(forKey: key) != AppInfo.version else { return }
+        let path = Bundle.main.bundleURL.path
+        Task.detached(priority: .background) {
+            for (tool, args) in [
+                ("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", path]),
+                ("/usr/bin/mdimport", [path]),
+            ] {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: tool)
+                p.arguments = args
+                try? p.run()
+                p.waitUntilExit()
+            }
+            await MainActor.run { UserDefaults.standard.set(AppInfo.version, forKey: key) }
+        }
     }
 
     @objc private func openHistory() {
