@@ -36,6 +36,9 @@ jobs:
         if: steps.version.outputs.new == 'true'
         run: scripts/check-test-count.sh test.log
 
+      - name: Install the disk image tool
+        run: brew install create-dmg || true
+
       - name: Build Kindling.app
         if: steps.version.outputs.new == 'true'
         run: scripts/bundle.sh
@@ -47,8 +50,8 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           cat > notes.md <<'NOTES'
-          **Download [Kindling.zip](https://github.com/${{ github.repository }}/releases/latest/download/Kindling.zip)**, unzip it, and drag Kindling.app into Applications. The README has the full setup.
+          **Download [Kindling.dmg](https://github.com/${{ github.repository }}/releases/latest/download/Kindling.dmg)**, open it, and drag Kindling into Applications. The README has the full setup.
 
           Kindling isn't signed by Apple yet, so the first time you open it, go to System Settings → Privacy & Security and click Open Anyway.
           NOTES
-          gh release create "$TAG" dist/Kindling.zip --target "$GITHUB_SHA" --title "Kindling $TAG" --notes-file notes.md
+          gh release create "$TAG" dist/Kindling.dmg dist/Kindling.zip --target "$GITHUB_SHA" --title "Kindling $TAG" --notes-file notes.md

@@ -27,6 +27,9 @@ jobs:
           say -o /tmp/speech.aiff "$SENTENCE"
           "$(swift build -c release --show-bin-path)/kindling-transcribe" /tmp/speech.aiff --expect "$SENTENCE" --max-wer 0.15
 
+      - name: Install the disk image tool
+        run: brew install create-dmg || true
+
       - name: Build Kindling.app
         run: scripts/bundle.sh
 
@@ -71,4 +74,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Kindling
-          path: dist/Kindling.zip
+          path: |
+            dist/Kindling.zip
+            dist/Kindling.dmg
