@@ -46,7 +46,6 @@ struct RoomView: View {
                         }
                         .pickerStyle(.segmented)
                         Toggle("Show the listening bar at the bottom of the screen", isOn: $model.settings.showListeningBar)
-                        Toggle("Hide Ember while an app is full screen", isOn: $model.settings.hideInFullScreen)
                         snoozeRow
                     }
                 }

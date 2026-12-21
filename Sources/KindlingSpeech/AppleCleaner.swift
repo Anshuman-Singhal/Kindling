@@ -36,12 +36,14 @@ public enum AppleCleaner {
     }
 
     /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
-    public static func clean(_ transcript: String, style: String = "") async -> String? {
+    public static func clean(_ transcript: String, style: String = "", context: AppContext = .other) async -> String? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             guard case .available = SystemLanguageModel.default.availability else { return nil }
             do {
-                let session = LanguageModelSession(instructions: SmartCleanup.instructions(style: style))
+                var instructions = SmartCleanup.instructions(style: style)
+                if let note = context.promptNote { instructions += "\n- \(note)" }
+                let session = LanguageModelSession(instructions: instructions)
                 let options = GenerationOptions(sampling: .greedy)
                 let response = try await session.respond(to: SmartCleanup.prompt(for: transcript), options: options)
                 let output = SmartCleanup.unwrap(response.content)

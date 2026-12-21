@@ -44,6 +44,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         get { UserDefaults.standard.object(forKey: "liveText") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "liveText") }
     }
+    private let matchAppItem = NSMenuItem(title: "Match the App You're In", action: #selector(toggleMatchApp), keyEquivalent: "")
+    private let fullScreenItem = NSMenuItem(title: "Hide Ember in Full Screen", action: #selector(toggleFullScreenHide), keyEquivalent: "")
+    private var matchAppOn: Bool {
+        get { UserDefaults.standard.object(forKey: "matchApp") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "matchApp") }
+    }
     private let soundsItem = NSMenuItem(title: "Sounds", action: #selector(toggleSounds), keyEquivalent: "")
     private let editItem = NSMenuItem(title: "Edit Selected Text by Voice", action: #selector(toggleEdit), keyEquivalent: "")
     private let autoUpdateItem = NSMenuItem(title: "Install Updates Automatically", action: #selector(toggleAutoUpdate), keyEquivalent: "")
@@ -181,6 +187,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         liveItem.target = self
         liveItem.toolTip = "Show your words at the bottom of the screen as you talk, when you double-tap to dictate"
         menu.addItem(liveItem)
+        matchAppItem.target = self
+        matchAppItem.toolTip = "Terminal: no capital or period. Chat apps: no period on one sentence. Code editors: no period on short phrases."
+        menu.addItem(matchAppItem)
+        fullScreenItem.target = self
+        fullScreenItem.toolTip = "Ember steps aside while a movie, game or slides fill the screen"
+        menu.addItem(fullScreenItem)
         soundsItem.target = self
         menu.addItem(soundsItem)
         menu.addItem(.separator())
@@ -254,11 +266,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     sendArmed = false
                     var text = TextCleaner.clean(raw)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
+                    // The app you're typing in, so the text can match it.
+                    let context = matchAppOn
+                        ? AppContext.kind(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) : .other
                     if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style),
-                       let smart = await AppleCleaner.clean(raw, style: style) {
+                       let smart = await AppleCleaner.clean(raw, style: style, context: context) {
                         text = smart
                     }
-                    text = words.apply(to: text)
+                    text = context.adapt(words.apply(to: text))
                     if text.isEmpty && pressReturn {
                         // Just "send it": send what's already typed.
                         Paster.pressReturn(after: 0.1)
@@ -319,8 +334,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dictating = busy || now < lingerUntil
 
         if pet.settings.showListeningBar && busy { barPanel.show() } else { barPanel.hide() }
+        if pet.settings.hideInFullScreen { fullScreen.recheck(quietly: true) }
         let stepAside = pet.settings.hideInFullScreen && fullScreen.isFullScreen
-        if pet.settings.isVisible(at: now, dictating: dictating) && !stepAside { petPanel.show() } else { petPanel.hide() }
+        let showEmber = pet.settings.isVisible(at: now, dictating: dictating) && !stepAside
+        if showEmber { petPanel.show() } else { petPanel.hide() }
+        fullScreen.watchWhileVisible = showEmber && pet.settings.hideInFullScreen
 
         // Check again when the happy hop ends or a snooze runs out. No timer otherwise.
         presenceTimer?.invalidate()
@@ -439,6 +457,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleLive() { liveTextOn.toggle(); render() }
+    @objc private func toggleMatchApp() { matchAppOn.toggle(); render() }
+    @objc private func toggleFullScreenHide() { pet.settings.hideInFullScreen.toggle(); render(); updatePresence() }
 
     // MARK: Cards
 
@@ -678,6 +698,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         learnItem.state = corrections.isOn ? .on : .off
         soundsItem.state = Sounds.isOn ? .on : .off
         liveItem.state = liveTextOn ? .on : .off
+        matchAppItem.state = matchAppOn ? .on : .off
+        fullScreenItem.state = pet.settings.hideInFullScreen ? .on : .off
         editItem.state = editModeOn ? .on : .off
         autoUpdateItem.state = updater.autoInstall ? .on : .off
         let snoozed = pet.settings.isSnoozed(at: Date())
