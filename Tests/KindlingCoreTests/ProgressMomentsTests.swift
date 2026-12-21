@@ -80,3 +80,28 @@ final class WeeklyGraphTests: XCTestCase {
         XCTAssertEqual(log.wordsByDay.values.reduce(0, +), 3)
     }
 }
+
+final class FullScreenTests: XCTestCase {
+    let screen = CGSize(width: 1512, height: 982)
+
+    func testFullScreenWindowOfTheFrontApp() {
+        let movie = FullScreen.Window(ownerPID: 42, layer: 0, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        XCTAssertTrue(FullScreen.isFullScreen(windows: [movie], frontPID: 42, screen: screen))
+        XCTAssertFalse(FullScreen.isFullScreen(windows: [movie], frontPID: 7, screen: screen))
+    }
+
+    func testMaximizedWindowIsNotFullScreen() {
+        let zoomed = FullScreen.Window(ownerPID: 42, layer: 0, bounds: CGRect(x: 0, y: 33, width: 1512, height: 949))
+        XCTAssertFalse(FullScreen.isFullScreen(windows: [zoomed], frontPID: 42, screen: screen))
+    }
+
+    func testOverlaysDoNotCount() {
+        let menuBarLayer = FullScreen.Window(ownerPID: 42, layer: 25, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        XCTAssertFalse(FullScreen.isFullScreen(windows: [menuBarLayer], frontPID: 42, screen: screen))
+    }
+
+    func testOldSettingsHideEmberInFullScreenByDefault() throws {
+        let old = try JSONDecoder().decode(PetSettings.self, from: Data(#"{"palette":"ember"}"#.utf8))
+        XCTAssertTrue(old.hideInFullScreen)
+    }
+}

@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updateCard = CardController()
     private let momentCard = CardController()
     private let noticeCard = CardController()
+    private let fullScreen = FullScreenWatcher()
     private var askedForKeyboardAccess = false
     /// After restarting into a new version, the update card stays until speech is ready.
     private var showingUpdatedNotice = false
@@ -102,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         updater.onChange = { [weak self] in self?.render(); self?.showUpdateProgress() }
+        fullScreen.onChange = { [weak self] in self?.updatePresence() }
+        fullScreen.start()
         if !CommandLine.arguments.contains("--demo") {
             updater.start(canInstallNow: { [weak self] in self?.state == .idle })
         }
@@ -313,7 +316,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dictating = busy || now < lingerUntil
 
         if pet.settings.showListeningBar && busy { barPanel.show() } else { barPanel.hide() }
-        if pet.settings.isVisible(at: now, dictating: dictating) { petPanel.show() } else { petPanel.hide() }
+        let stepAside = pet.settings.hideInFullScreen && fullScreen.isFullScreen
+        if pet.settings.isVisible(at: now, dictating: dictating) && !stepAside { petPanel.show() } else { petPanel.hide() }
 
         // Check again when the happy hop ends or a snooze runs out. No timer otherwise.
         presenceTimer?.invalidate()
@@ -532,6 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             m.title = "\(d)-day streak"
             m.detail = "\(ProgressMoments.duration(minutes: history.log.minutesSaved)) saved vs typing so far"
         }
+        if pet.settings.hideInFullScreen && fullScreen.isFullScreen { return }
         let screen = NSScreen.main?.visibleFrame ?? .zero
         let base: NSPoint
         if petPanel.panel.isVisible {
