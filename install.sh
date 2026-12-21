@@ -20,8 +20,8 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 
-echo "Downloading Kindling..."
-curl -fsSL "${URL}" -o "${TMP}/Kindling.zip"
+echo "Downloading Kindling (about 12 MB)..."
+curl -fL --progress-bar --retry 3 --connect-timeout 15 --speed-limit 1000 --speed-time 30 "${URL}" -o "${TMP}/Kindling.zip"
 ditto -x -k "${TMP}/Kindling.zip" "${TMP}/unpacked"
 if [ ! -d "${TMP}/unpacked/Kindling.app" ]; then
   echo "The download didn't contain Kindling.app." >&2
