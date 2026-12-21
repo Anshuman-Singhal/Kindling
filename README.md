@@ -10,11 +10,11 @@ You hold a key combination and talk. Kindling records your voice only while you 
 
 Step by step:
 
-1. **You press the keys.** Hold **Fn + left Control** to talk, or double-tap them to keep listening hands-free, then tap once more to stop. **Esc** throws the recording away.
+1. **You press the keys.** Hold **Fn + left Control** (on a Windows keyboard, the same bottom-left pair: **Ctrl + Windows key**) to talk, or double-tap them to keep listening hands-free, then tap once more to stop. **Esc** throws the recording away.
 2. **Kindling listens.** The microphone turns on only now, and a small bar appears at the bottom of the screen with Ember beside it.
 3. **Speech becomes text.** When you stop, the recording goes to an on-device speech model (NVIDIA's Parakeet, English) running on your Mac's Neural Engine.
 4. **The text gets cleaned up.** Filler words and stutters go, "new line" becomes a line break, and "scratch that" deletes what you just said. On Macs with Apple Intelligence, Apple's built-in on-device model also follows natural corrections like "wait, delete that last part" or "actually, make it 3 pm".
-5. **Your words are spelled your way.** Your Personal Words list fixes names and terms. If Kindling gets a name wrong and you fix it by hand, it notices and asks whether to remember the fix.
+5. **Your words are spelled your way.** Names and terms already on your screen come out spelled the way they appear there (Screen Words), and your Personal Words list fixes the rest. If Kindling gets a name wrong and you fix it by hand, it notices and asks whether to remember the fix.
 6. **The text is typed for you.** Kindling pastes it at your cursor and then puts your clipboard back the way it was.
 7. **Ember reacts and rests.** Ember hops, then tucks away. When nothing is happening, Kindling does no work at all.
 
@@ -41,9 +41,9 @@ Step by step:
  └──────┬───────┘      on-device model follows spoken corrections; its answer is
         │              checked, and the rules are used if it looks wrong
         ▼
- ┌──────────────┐
- │ Word list    │   your names and terms, spelled your way
- └──────┬───────┘
+ ┌──────────────┐   Screen Words: names, terms and code words read from the
+ │ Spelling     │   window you're in (in memory, for this dictation only),
+ └──────┬───────┘   then your personal word list, which always wins
         ▼
  ┌──────────────┐
  │ Paste        │   Cmd+V at your cursor, then your old clipboard comes back
@@ -56,10 +56,10 @@ Step by step:
 |---|---|---|---|---|
 | Speech to text | NVIDIA Parakeet TDT 0.6B v2, English (CC-BY-4.0), via [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) | Your Mac's Neural Engine | about 0.5 GB | Once, to download the model on first launch |
 | Smart Cleanup | Apple's on-device foundation model (part of macOS 26) | Your Mac | Nothing extra; it's part of macOS | Never |
-| Basic cleanup and word list | Plain rules written in Swift | Your Mac | A few KB | Never |
+| Basic cleanup, Screen Words and word list | Plain rules written in Swift | Your Mac | A few KB | Never |
 | The app itself | Swift, AppKit and SwiftUI | Your Mac | about 22 MB | Never |
 
-**Offline and private.** After the speech model is downloaded, your speech never touches the network. The only time Kindling goes online is a once-a-day check of this repo's public releases page for updates. Audio stays in memory only for the few seconds it takes to transcribe. On disk, Kindling keeps your settings, your personal words, your stats and (unless you turn History off) your last 100 dictations, all in your own user folder. The text Kindling pastes is marked so clipboard managers don't keep it.
+**Offline and private.** After the speech model is downloaded, your speech never touches the network. The only time Kindling goes online is a once-a-day check of this repo's public releases page for updates. Audio stays in memory only for the few seconds it takes to transcribe. On disk, Kindling keeps your settings, your personal words, your stats and (unless you turn History off) your last 100 dictations, all in your own user folder. The text Kindling pastes is marked so clipboard managers don't keep it. Screen Words reads the text around your cursor only when you start talking, holds it in memory for that one dictation, and never reads password fields, secure input or password managers.
 
 **Light on battery.** The microphone and audio engine are fully shut down between dictations. When Ember is idle or asleep it's a still picture; it only animates (at 8 frames a second) while you're dictating. No timers run while nothing is happening.
 
@@ -90,34 +90,36 @@ It downloads the latest release, puts Kindling in Applications and opens it. Fil
 - **The speech model:** it downloads in the background (about 0.5 GB).
 - **Try it:** a box to dictate into, and a link to Ember's Room.
 
-Look for the little flame in your menu bar: that's Kindling. To update later, run the Terminal line again or download the new installer. Each build is signed differently, so after updating, switch Kindling off and on again under **Privacy & Security → Accessibility**.
+Look for the little flame in your menu bar: that's Kindling. Kindling updates itself from the menu (see Updates below), and keeps its permissions when it does.
 
 To uninstall, quit Kindling from its menu and move it to the Trash. The speech model lives in `~/Library/Application Support/FluidAudio` if you want to remove it too.
 
 ## Using it
 
-- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels.
+- **Dictate:** hold **Fn + left Control**, talk, let go. Or double-tap to start and tap again to stop. **Esc** cancels. On a Windows keyboard, use **Ctrl + Windows key**, the same two keys at the bottom left. Both work by default; pick one in Settings.
+- **Screen Words:** names and terms already on your screen are spelled the way they appear there. Reply to a thread with Arjun in it and "Erjan" comes out "Arjun"; say "fetch user prefs" in a file that uses `fetchUserPrefs` and you get `fetchUserPrefs`. It only changes a word when it's a close, clear match, never changes everyday words, and leaves it alone when two words on screen sound alike. Your Personal Words always win. Nothing is saved, and password fields and password managers are never read. Turn it off in Settings.
+- **Settings** (menu → Settings…, or ⌘,): all the on/off switches in one window: the dictation keys, Smart Cleanup, Screen Words, Match the App, Learn My Corrections, Edit by Voice, Live Text, Hide Ember in Full Screen, Sounds, Open at Login and automatic updates.
 - **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
 - **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.
-- **Ember's Room** (menu bar flame → Ember's Room): dress Ember up. There are 10 colors, 16 things to wear (beanie, bow, cat ears, bandana, scarf, glasses, sunglasses, bow tie, top hat, party hat, headphones, flower crown, winter hat, crown, wizard hat, halo), 12 trinkets to keep nearby (star, leaf, heart, cocoa mug, book, marshmallow, music note, moon, cactus, rubber duck, snowflake, gem) and 4 effects (sparkles, hearts, snow, fireflies). You can also choose when Ember shows up (while you talk, always, or never) and its size. Ember steps aside while any app is full screen, like a movie or slides (on by default; switch it off in the menu with Hide Ember in Full Screen). Ember grows as you dictate, and new things unlock as it levels up.
+- **Ember's Room** (menu bar flame → Ember's Room): dress Ember up. There are 10 colors, 16 things to wear (beanie, bow, cat ears, bandana, scarf, glasses, sunglasses, bow tie, top hat, party hat, headphones, flower crown, winter hat, crown, wizard hat, halo), 12 trinkets to keep nearby (star, leaf, heart, cocoa mug, book, marshmallow, music note, moon, cactus, rubber duck, snowflake, gem) and 4 effects (sparkles, hearts, snow, fireflies). You can also choose when Ember shows up (while you talk, always, or never) and its size. Ember steps aside while any app is full screen, like a movie or slides (on by default; switch it off in Settings). Ember grows as you dictate, and new things unlock as it levels up.
 - **Personal Words & Style** (menu bar flame → Personal Words & Style…): one word per line to always spell it that way, or `what it hears -> what you want`. Under Writing Style, describe how you like to write ("casual, no exclamation marks") and Smart Cleanup follows it.
 - **Smart formatting:** with Smart Cleanup on, "first… second… third…" becomes a numbered list, and "five thousand dollars" becomes $5,000.
-- **Edit by voice:** select some text, hold the keys and say what to do, like "make this friendlier" or "turn this into bullet points". Kindling rewrites the selection in place. Needs Smart Cleanup (Apple Intelligence). Turn it off in the menu (Edit Selected Text by Voice).
+- **Edit by voice:** select some text, hold the keys and say what to do, like "make this friendlier" or "turn this into bullet points". Kindling rewrites the selection in place. Needs Smart Cleanup (Apple Intelligence). Turn it off in Settings.
 - **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out. It only counts when said on its own, at the start or after a pause like a comma or full stop, so "and I'll send it" stays text. In double-tap mode, say "send it" and pause: a Send badge appears, the dictation ends by itself, and your message goes out (the words "send it" never land in your text).
 - **Stats** (menu → Stats…): total words, time saved, words per minute and your streak, a chart of words by day, month or year (hover a bar for its number), when in the day you talk most, your dictation counts and lengths, and Ember's level.
 - **Cleanup level** (Personal Words & Style): Light keeps your phrasing, “yeah” and “kind of” included. Thorough also trims filler phrases like “you know”, “kind of” and “basically”.
-- **Open at login:** on by default after setup; change it in Ember's Room or in System Settings → General → Login Items.
-- **Match the app you're in** (on by default, in the menu): in Terminal your words read like a command (no capital, no period), in chat apps a one-sentence message has no closing period, and in code editors short phrases have none either. Smart Cleanup also knows which kind of app you're in.
+- **Open at login:** on by default after setup; change it in Settings or in System Settings → General → Login Items.
+- **Match the app you're in** (on by default, in Settings): in Terminal your words read like a command (no capital, no period), in chat apps a one-sentence message has no closing period, and in code editors short phrases have none either. Smart Cleanup also knows which kind of app you're in.
 - **History** (menu → History…): your last 100 dictations, kept only on your Mac, with copy buttons. Turn it off or clear it there.
-- **Stats:** the top of the menu shows Ember's level, your total words, words per minute, time saved compared with typing, and your daily streak (Ember's Room shows them too). Now and then after a dictation, a small card above Ember marks a milestone, a new level or your streak, with a soft chime.
-- **Live text:** in double-tap mode, your words show up at the bottom of the screen as you talk, so you can see it's keeping up. The finished, cleaned-up text is typed once when you stop. Hold-to-talk stays quiet. Turn it off in the menu (Live Text in Double-Tap Mode).
-- **Sounds:** a soft tick when Kindling starts listening, a pop when it pastes, a whoosh when "send it" sends, a low click when you cancel with Esc, and a soft thud if it didn't catch anything. Turn them off in the menu (Sounds).
-- **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in the menu (Learn My Corrections).
+- **Progress cards:** the top of the menu shows this week at a glance. Now and then after a dictation, a small card above Ember marks a milestone, a new level or your streak, with a soft chime.
+- **Live text:** in double-tap mode, your words show up at the bottom of the screen as you talk, so you can see it's keeping up. The finished, cleaned-up text is typed once when you stop. Hold-to-talk stays quiet. Turn it off in Settings.
+- **Sounds:** a soft tick when Kindling starts listening, a pop when it pastes, a whoosh when "send it" sends, a low click when you cancel with Esc, and a soft thud if it didn't catch anything. Turn them off in Settings.
+- **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in Settings.
 - **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
 
 ## Updates
 
-Kindling checks GitHub for a new release once a day (it only reads the public release page; nothing about you is sent). When one is out, the menu shows **Update to Kindling x.y…**. Click Update and the menu stays open to show the download, the check and the restart (a small card under the menu bar shows it too if you close the menu). Kindling checks the download's fingerprint (SHA-256) against the one published with the release, swaps itself out, restarts, and confirms when it's ready. Your personal words, writing style, Ember's look, history and stats are stored outside the app (in Kindling's settings and `~/Library/Application Support/Kindling`), so updates never touch them. Turn on **Install Updates Automatically** in the menu to skip the click; it waits until you're not dictating.
+Kindling checks GitHub for a new release once a day (it only reads the public release page; nothing about you is sent). When one is out, the menu shows **Update to Kindling x.y…**. Click Update and the menu stays open to show the download, the check and the restart (a small card under the menu bar shows it too if you close the menu). Kindling checks the download's fingerprint (SHA-256) against the one published with the release, swaps itself out, restarts, and confirms when it's ready. Your personal words, writing style, Ember's look, history and stats are stored outside the app (in Kindling's settings and `~/Library/Application Support/Kindling`), so updates never touch them. Turn on **Install updates automatically** in Settings to skip the click; it waits until you're not dictating.
 
 Kindling isn't signed with a paid Apple certificate, so it signs itself in a way that names the app by its identifier. macOS then treats each new version as the same app and keeps its keyboard and microphone permissions, so you don't have to allow it again after every update. (Versions before 1.1.3 were signed per build, so updating from those asks one last time.) If Kindling ever can't type, it tells you, copies your text so you can paste it, and opens the setup guide at the keyboard step.
 
@@ -145,6 +147,9 @@ Kindling/
 │   │   ├── TextCleaner        fillers, stutters, "scratch that", new lines
 │   │   ├── SmartCleanup       prompt and safety check for the AI cleanup
 │   │   ├── WordList           personal words
+│   │   ├── ScreenWords        spells names and terms the way they appear on screen
+│   │   ├── CommonWords        everyday words Screen Words never changes
+│   │   ├── HotkeyChord        Mac (fn + control) and Windows (ctrl + windows key) chords
 │   │   ├── CorrectionFinder   spots words you fixed by hand after a paste
 │   │   ├── PasteText          spacing and clipboard rules
 │   │   ├── Pet, EmberArt      Ember's settings, wardrobe, growth, moods and animation

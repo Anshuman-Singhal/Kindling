@@ -2,8 +2,9 @@ import AppKit
 import ApplicationServices
 import KindlingCore
 
-/// Watches the keyboard system-wide for the dictation chord (Fn + left Control)
-/// and feeds a HotkeyMachine. Needs Accessibility access to see key events
+/// Watches the keyboard system-wide for the dictation chord (Fn + left Control
+/// on a Mac keyboard, or Ctrl + Windows key on a Windows keyboard, which macOS
+/// sees as left Control + left Command) and feeds a HotkeyMachine. Needs Accessibility access to see key events
 /// in other apps.
 @MainActor
 final class HotkeyMonitor {
@@ -25,13 +26,17 @@ final class HotkeyMonitor {
     private var ticker: Timer?
     private var fnDown = false
     private var leftControlDown = false
+    private var leftCommandDown = false
     private var chordDown = false
 
     private static let fnKeyCode: UInt16 = 63
     private static let leftControlKeyCode: UInt16 = 59
+    private static let leftCommandKeyCode: UInt16 = 55
     private static let escapeKeyCode: UInt16 = 53
     /// Device-specific bit for the left Control key in the modifier flags.
     private static let leftControlMask: UInt = 0x0000_0001
+    /// Device-specific bit for the left Command key (the Windows key on a Windows keyboard).
+    private static let leftCommandMask: UInt = 0x0000_0008
 
     static var hasAccessibilityAccess: Bool { AXIsProcessTrusted() }
 
@@ -76,10 +81,13 @@ final class HotkeyMonitor {
             fnDown = event.modifierFlags.contains(.function)
         case Self.leftControlKeyCode:
             leftControlDown = event.modifierFlags.rawValue & Self.leftControlMask != 0
+        case Self.leftCommandKeyCode:
+            leftCommandDown = event.modifierFlags.rawValue & Self.leftCommandMask != 0
         default:
             return
         }
-        let nowDown = fnDown && leftControlDown
+        let chord = HotkeyChord(stored: UserDefaults.standard.string(forKey: HotkeyChord.defaultsKey))
+        let nowDown = chord.isDown(fn: fnDown, leftControl: leftControlDown, leftCommand: leftCommandDown)
         guard nowDown != chordDown else { return }
         chordDown = nowDown
         feed(nowDown ? .chordDown : .chordUp)

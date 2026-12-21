@@ -46,8 +46,6 @@ struct RoomView: View {
                         }
                         .pickerStyle(.segmented)
                         Toggle("Show the listening bar at the bottom of the screen", isOn: $model.settings.showListeningBar)
-                        Toggle("Open Kindling when you log in", isOn: Binding(
-                            get: { LoginItem.isOn }, set: { LoginItem.set($0); model.objectWillChange.send() }))
                         snoozeRow
                     }
                 }
@@ -65,11 +63,6 @@ struct RoomView: View {
                 Text("Ember").font(.title2.weight(.semibold))
                 Text("Level \(level)  ·  \(model.settings.wordsDictated.formatted()) words")
                     .foregroundStyle(.secondary)
-                HStack(spacing: 14) {
-                    stat("\(history.log.streak())", "day streak")
-                    stat("\(history.log.wordsPerMinute)", "words/min")
-                    stat("\(history.log.minutesSaved)", "min saved")
-                }
                 if let toGo = PetGrowth.wordsToNextLevel(from: model.settings.wordsDictated) {
                     let lo = PetGrowth.thresholds[level - 1], hi = PetGrowth.thresholds[level]
                     ProgressView(value: Double(model.settings.wordsDictated - lo), total: Double(hi - lo))
@@ -79,13 +72,6 @@ struct RoomView: View {
                     Text("Fully grown. Everything is unlocked.").font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-
-    private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.system(.headline, design: .rounded))
-            Text(label).font(.caption2).foregroundStyle(.secondary)
         }
     }
 
