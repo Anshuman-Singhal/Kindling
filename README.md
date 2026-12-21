@@ -59,7 +59,7 @@ Step by step:
 | Basic cleanup and word list | Plain rules written in Swift | Your Mac | A few KB | Never |
 | The app itself | Swift, AppKit and SwiftUI | Your Mac | about 22 MB | Never |
 
-**Offline and private.** After the speech model is downloaded, Kindling never uses the network. Audio stays in memory only for the few seconds it takes to transcribe, and nothing is written to disk except your settings and the words you choose to save.
+**Offline and private.** After the speech model is downloaded, your speech never touches the network. The only time Kindling goes online is a once-a-day check of this repo's public releases page for updates. Audio stays in memory only for the few seconds it takes to transcribe. On disk, Kindling keeps your settings, your personal words, your stats and (unless you turn History off) your last 100 dictations, all in your own user folder. The text Kindling pastes is marked so clipboard managers don't keep it.
 
 **Light on battery.** The microphone and audio engine are fully shut down between dictations. When Ember is idle or asleep it's a still picture; it only animates (at 8 frames a second) while you're dictating. No timers run while nothing is happening.
 
@@ -103,8 +103,10 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **Personal Words & Style** (menu bar flame → Personal Words & Style…): one word per line to always spell it that way, or `what it hears -> what you want`. Under Writing Style, describe how you like to write ("casual, no exclamation marks") and Smart Cleanup follows it.
 - **Smart formatting:** with Smart Cleanup on, "first… second… third…" becomes a numbered list, and "five thousand dollars" becomes $5,000.
 - **Edit by voice:** select some text, hold the keys and say what to do, like "make this friendlier" or "turn this into bullet points". Kindling rewrites the selection in place. Needs Smart Cleanup (Apple Intelligence). Turn it off in the menu (Edit Selected Text by Voice).
-- **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out. In double-tap mode, say "send it" and pause: a Send badge appears, the dictation ends by itself, and your message goes out (the words "send it" never land in your text).
+- **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out. It only counts when said on its own, at the start or after a pause like a comma or full stop, so "and I'll send it" stays text. In double-tap mode, say "send it" and pause: a Send badge appears, the dictation ends by itself, and your message goes out (the words "send it" never land in your text).
 - **Stats** (menu → Stats…): total words, time saved, words per minute and your streak, a chart of words by day, month or year (hover a bar for its number), when in the day you talk most, your dictation counts and lengths, and Ember's level.
+- **Cleanup level** (Personal Words & Style): Light keeps your phrasing, “yeah” and “kind of” included. Thorough also trims filler phrases like “you know”, “kind of” and “basically”.
+- **Open at login:** on by default after setup; change it in Ember's Room or in System Settings → General → Login Items.
 - **Match the app you're in** (on by default, in the menu): in Terminal your words read like a command (no capital, no period), in chat apps a one-sentence message has no closing period, and in code editors short phrases have none either. Smart Cleanup also knows which kind of app you're in.
 - **History** (menu → History…): your last 100 dictations, kept only on your Mac, with copy buttons. Turn it off or clear it there.
 - **Stats:** the top of the menu shows Ember's level, your total words, words per minute, time saved compared with typing, and your daily streak (Ember's Room shows them too). Now and then after a dictation, a small card above Ember marks a milestone, a new level or your streak, with a soft chime.

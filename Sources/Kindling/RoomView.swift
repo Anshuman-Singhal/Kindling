@@ -46,6 +46,8 @@ struct RoomView: View {
                         }
                         .pickerStyle(.segmented)
                         Toggle("Show the listening bar at the bottom of the screen", isOn: $model.settings.showListeningBar)
+                        Toggle("Open Kindling when you log in", isOn: Binding(
+                            get: { LoginItem.isOn }, set: { LoginItem.set($0); model.objectWillChange.send() }))
                         snoozeRow
                     }
                 }

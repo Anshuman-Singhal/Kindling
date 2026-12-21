@@ -5,6 +5,7 @@ import KindlingCore
 struct WordsView: View {
     @AppStorage("wordList") private var text = "# One per line. Examples:\n# Anshuman\n# cooper net -> Kubernetes\n"
     @AppStorage("writingStyle") private var style = ""
+    @AppStorage("cleanupLevel") private var cleanupLevel = "light"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -17,6 +18,22 @@ struct WordsView: View {
             Text("\(WordList(text: text).entries.count) words. Changes apply to your next dictation.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider().padding(.vertical, 4)
+            HStack {
+                Text("Cleanup").font(.title3.weight(.semibold))
+                Spacer()
+                Picker("", selection: $cleanupLevel) {
+                    Text("Light").tag("light")
+                    Text("Thorough").tag("thorough")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 180)
+            }
+            Text(cleanupLevel == "thorough"
+                 ? "Also trims filler phrases like “yeah”, “you know”, “kind of” and “basically”. Your meaning and wording otherwise stay."
+                 : "Removes ums and repeats and fixes punctuation, but keeps your phrasing, “yeah” and “kind of” included.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider().padding(.vertical, 4)
             Text("Writing Style").font(.title3.weight(.semibold))
             Text("A short note Smart Cleanup always follows, like “casual, no exclamation marks” or “British spelling”.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -25,6 +42,6 @@ struct WordsView: View {
                 .textFieldStyle(.roundedBorder)
         }
         .padding(22)
-        .frame(width: 420, height: 560)
+        .frame(width: 440, height: 660)
     }
 }

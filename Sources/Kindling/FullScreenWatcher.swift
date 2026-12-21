@@ -81,7 +81,8 @@ final class FullScreenWatcher {
             return FullScreen.Window(ownerPID: owner, layer: layer, bounds: bounds)
         }
         return NSScreen.screens.contains { screen in
-            FullScreen.isFullScreen(windows: windows, frontPID: pid, screen: screen.frame.size)
+            FullScreen.isFullScreen(windows: windows, frontPID: pid, screen: screen.frame.size,
+                                    topInset: screen.safeAreaInsets.top)
         }
     }
 }
