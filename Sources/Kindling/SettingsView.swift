@@ -31,7 +31,8 @@ struct SettingsView: View {
             }
 
             Section("Typing") {
-                row("Smart Cleanup", smartCleanupNote, $smartCleanup)
+                // Shown off (and greyed out) on Macs that can't run Apple's model.
+                row("Smart Cleanup", smartCleanupNote, smartCleanupAvailable ? $smartCleanup : .constant(false))
                     .disabled(!smartCleanupAvailable)
                 row("Screen Words", "Spells names and terms the way they appear on your screen. Never reads password fields, and keeps nothing.", $screenWords)
                 row("Match the app you're in", "Terminal: no capital or period. Chat apps: no period on one sentence. Code editors: no period on short phrases.", $matchApp)
