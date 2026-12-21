@@ -9,23 +9,17 @@ struct ListeningBar: View {
     var body: some View {
         VStack(spacing: 6) {
             if !model.liveText.isEmpty {
-                Text(model.liveText)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(model.state == .transcribing ? 0.6 : 0.95))
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.black.opacity(0.78)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-                    .frame(maxWidth: 540)
+                LiveTextBox(text: model.liveText, dimmed: model.state == .transcribing)
                     .transition(.opacity)
             }
             bar
         }
-        .animation(.easeOut(duration: 0.15), value: model.liveText)
-        .frame(width: 560, height: 84, alignment: .bottom)
+        .animation(.easeOut(duration: 0.15), value: model.liveText.isEmpty)
+        .frame(width: ListeningBar.panelSize.width, height: ListeningBar.panelSize.height, alignment: .bottom)
     }
+
+    /// Room for the live text box above the bar. The empty part is see-through.
+    static let panelSize = CGSize(width: 480, height: 170)
 
     private var bar: some View {
         let ramp = EmberColors.ramp(model.settings.palette)
@@ -54,5 +48,58 @@ struct ListeningBar: View {
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .animation(.easeOut(duration: 0.08), value: model.levels)
         .frame(width: 100, height: 40)
+    }
+}
+
+/// A small box that fills up with your words as you talk. It grows to about
+/// five lines, then keeps the newest line in view and scrolls the older ones
+/// up under a soft fade.
+struct LiveTextBox: View {
+    let text: String
+    let dimmed: Bool
+
+    private static let width: CGFloat = 400
+    private static let maxHeight: CGFloat = 104
+    private static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            words
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Self.padding)
+            ScrollViewReader { reader in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        words.fixedSize(horizontal: false, vertical: true)
+                        Color.clear.frame(height: 1).id("end")
+                    }
+                    .padding(Self.padding)
+                }
+                .onAppear { reader.scrollTo("end", anchor: .bottom) }
+                .onChange(of: text) { _ in
+                    withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo("end", anchor: .bottom) }
+                }
+                .mask(
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                        Color.black
+                    }
+                )
+            }
+            .frame(height: Self.maxHeight)
+        }
+        .frame(width: Self.width)
+        .frame(maxHeight: Self.maxHeight)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private var words: some View {
+        Text(text)
+            .font(.system(size: 13, weight: .medium, design: .rounded))
+            .lineSpacing(2)
+            .foregroundStyle(.white.opacity(dimmed ? 0.6 : 0.95))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(.leading)
     }
 }

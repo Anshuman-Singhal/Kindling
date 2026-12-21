@@ -37,13 +37,32 @@ enum Paster {
     }
 
     /// Presses Return in the app in front, for "send it".
+    ///
+    /// Waits until Fn, Control, Option and Command are all let go first. In
+    /// double-tap mode you stop by tapping Fn + Control, and a Return pressed
+    /// while those are still down arrives as Control+Return, which most chat
+    /// apps ignore. The event also carries no modifier flags of its own.
     static func pressReturn(after delay: TimeInterval) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            let source = CGEventSource(stateID: .combinedSessionState)
+        let held: CGEventFlags = [.maskControl, .maskSecondaryFn, .maskCommand, .maskAlternate, .maskShift]
+        func modifiersDown() -> Bool {
+            !CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty
+        }
+        func press() {
+            let source = CGEventSource(stateID: .privateState)
             for keyDown in [true, false] {
-                CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: keyDown)?.post(tap: .cghidEventTap)
+                let event = CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: keyDown)
+                event?.flags = []
+                event?.post(tap: .cghidEventTap)
             }
         }
+        func attempt(_ triesLeft: Int) {
+            if modifiersDown() && triesLeft > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { attempt(triesLeft - 1) }
+            } else {
+                press()
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { attempt(40) }
     }
 
     /// Copies every item and type on the clipboard, so images and files survive too.

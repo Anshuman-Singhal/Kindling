@@ -31,7 +31,31 @@ final class LiveTextTests: XCTestCase {
         XCTAssertLessThanOrEqual(shown.count, 31)
     }
 
-    func testNewLinesBecomeSpaces() {
-        XCTAssertEqual(LiveText.display("one\ntwo"), "one two")
+    func testLongTextIsKeptWholeInTheBox() {
+        let text = (1...60).map { "word\($0)" }.joined(separator: " ")
+        XCTAssertEqual(LiveText.display(text), text)
+    }
+
+    func testNothingIsLockedInEarly() {
+        let samples = [Float](repeating: 0.2, count: 16_000 * 20)
+        XCTAssertNil(LiveText.nextCommit(samples, committedUpTo: 0))
+    }
+
+    func testLongStretchIsCutAtTheQuietestMoment() {
+        var samples = [Float](repeating: 0.3, count: 16_000 * 30)
+        // A pause at 17 s.
+        for i in (16_000 * 17)..<(16_000 * 17 + 3_200) { samples[i] = 0 }
+        guard let cut = LiveText.nextCommit(samples, committedUpTo: 0) else { return XCTFail("expected a cut") }
+        XCTAssertGreaterThanOrEqual(cut, 16_000 * 17)
+        XCTAssertLessThanOrEqual(cut, 16_000 * 17 + 3_200)
+    }
+
+    func testCutsCountFromWhatIsAlreadyKept() {
+        let samples = [Float](repeating: 0.3, count: 16_000 * 40)
+        XCTAssertNil(LiveText.nextCommit(samples, committedUpTo: 16_000 * 20))
+        let cut = LiveText.nextCommit(samples, committedUpTo: 16_000 * 10)
+        XCTAssertNotNil(cut)
+        XCTAssertGreaterThanOrEqual(cut ?? 0, 16_000 * 22)
+        XCTAssertLessThanOrEqual(cut ?? 0, 16_000 * 32)
     }
 }
