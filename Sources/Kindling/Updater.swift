@@ -137,7 +137,7 @@ final class Updater: ObservableObject {
         guard let bundle = Bundle(url: newApp), bundle.bundleIdentifier == "app.kindling.dictation" else {
             throw fail("The download isn't Kindling")
         }
-        try run("/usr/bin/codesign", ["--verify", "--deep", newApp.path])
+        try run("/usr/bin/codesign", ["--verify", "--deep", "-R=identifier \"app.kindling.dictation\"", newApp.path])
         return newApp
     }
 
@@ -151,6 +151,9 @@ final class Updater: ObservableObject {
             try? fm.moveItem(at: old, to: current) // put the old copy back
             throw error
         }
+        // Tell Launch Services and Spotlight about the new copy, so Cmd-Space finds it.
+        try? run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", current.path])
+        try? run("/usr/bin/mdimport", [current.path])
     }
 
     nonisolated private static func run(_ tool: String, _ args: [String]) throws {

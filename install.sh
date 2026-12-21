@@ -40,6 +40,10 @@ mkdir -p "${DEST}"
 rm -rf "${DEST}/Kindling.app"
 ditto "${TMP}/unpacked/Kindling.app" "${DEST}/Kindling.app"
 xattr -dr com.apple.quarantine "${DEST}/Kindling.app" 2>/dev/null || true
+# Let Launch Services and Spotlight know about it, so Cmd-Space finds Kindling.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+[ -x "${LSREGISTER}" ] && "${LSREGISTER}" -f "${DEST}/Kindling.app" >/dev/null 2>&1 || true
+mdimport "${DEST}/Kindling.app" >/dev/null 2>&1 || true
 
 echo "Done. Look for the little flame in your menu bar."
 if [ -z "${KINDLING_NO_OPEN:-}" ]; then

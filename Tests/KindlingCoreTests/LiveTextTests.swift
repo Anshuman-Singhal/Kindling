@@ -59,3 +59,13 @@ final class LiveTextTests: XCTestCase {
         XCTAssertLessThanOrEqual(cut ?? 0, 16_000 * 32)
     }
 }
+
+final class SendPauseTests: XCTestCase {
+    func testSendOnlyAfterAPause() {
+        let talking = (0..<16_000).map { i in Float(sin(Double(i) * 0.05) * 0.3) }
+        let quiet = [Float](repeating: 0.0005, count: 16_000)
+        XCTAssertTrue(LiveText.endsInSilence(talking + quiet))
+        XCTAssertFalse(LiveText.endsInSilence(quiet + talking))
+        XCTAssertFalse(LiveText.endsInSilence([Float](repeating: 0, count: 100)))
+    }
+}

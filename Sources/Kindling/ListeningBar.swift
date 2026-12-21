@@ -9,15 +9,23 @@ import KindlingCore
 struct ListeningBar: View {
     @ObservedObject var model: PetModel
 
+    /// Ember's current color (orange unless you changed it in Ember's Room).
+    private var accent: Color { Color(hex: EmberColors.ramp(model.settings.palette).b) }
+
     var body: some View {
         VStack(spacing: 8) {
             if !model.liveText.isEmpty {
-                LiveTextBox(text: model.liveText, dimmed: model.state == .transcribing)
+                LiveTextBox(text: model.liveText, dimmed: model.state == .transcribing, accent: accent)
                     .transition(.opacity.combined(with: .offset(y: 4)))
+            }
+            if model.sendCue != .none {
+                SendBadge(sent: model.sendCue == .sent, accent: accent)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
             pill
         }
         .animation(.easeOut(duration: 0.18), value: model.liveText.isEmpty)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: model.sendCue)
         .padding(.bottom, 16) // room for the shadow to fade out
         .frame(width: ListeningBar.panelSize.width, height: ListeningBar.panelSize.height, alignment: .bottom)
     }
@@ -26,7 +34,20 @@ struct ListeningBar: View {
     static let panelSize = CGSize(width: 480, height: 196)
 
     private var pill: some View {
-        ZStack {
+        HStack(spacing: 8) {
+            // A small ember: glows while listening, breathes while writing.
+            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: model.state != .transcribing)) { ctx in
+                let t = ctx.date.timeIntervalSinceReferenceDate
+                let breath = model.state == .transcribing ? 0.55 + 0.45 * (0.5 + 0.5 * sin(t * 4)) : 1
+                Circle()
+                    .fill(RadialGradient(colors: [Color.white.opacity(0.95), accent], center: .center,
+                                         startRadius: 0, endRadius: 3.5))
+                    .frame(width: 6, height: 6)
+                    .shadow(color: accent.opacity(0.9), radius: 4)
+                    .opacity(breath)
+            }
+            .frame(width: 8)
+            ZStack {
             if model.state == .transcribing {
                 TimelineView(.animation(minimumInterval: 1.0 / 24)) { ctx in
                     let t = ctx.date.timeIntervalSinceReferenceDate
@@ -49,9 +70,12 @@ struct ListeningBar: View {
                 }
                 .animation(.easeOut(duration: 0.09), value: model.levels)
             }
+            }
+            .frame(width: 60)
         }
-        .frame(width: 88, height: 30)
-        .glass(cornerRadius: nil)
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+        .glass(cornerRadius: nil, accent: accent)
     }
 }
 
@@ -61,6 +85,7 @@ struct ListeningBar: View {
 struct LiveTextBox: View {
     let text: String
     let dimmed: Bool
+    let accent: Color
 
     private static let width: CGFloat = 380
     private static let maxHeight: CGFloat = 112
@@ -94,17 +119,43 @@ struct LiveTextBox: View {
         }
         .frame(width: Self.width)
         .frame(maxHeight: Self.maxHeight)
-        .glass(cornerRadius: 14)
+        .glass(cornerRadius: 14, accent: accent)
     }
 
+    /// Rounded, a touch larger and a little heavier than menu text, so spoken
+    /// words read easily at a glance and feel as warm as Ember.
     private var words: some View {
         Text(text)
-            .font(.system(size: 13.5, weight: .regular))
+            .font(.system(size: 14, weight: .medium, design: .rounded))
             .lineSpacing(3)
-            .foregroundStyle(Color.white.opacity(dimmed ? 0.55 : 0.92))
+            .kerning(0.1)
+            .foregroundStyle(Color.white.opacity(dimmed ? 0.55 : 0.94))
             .frame(maxWidth: .infinity, alignment: .leading)
             .multilineTextAlignment(.leading)
             .animation(.easeOut(duration: 0.2), value: dimmed)
+    }
+}
+
+/// Shown when you say "send it": a command, not part of your text.
+/// "Send" while Kindling finishes, then "Sent" once Return is pressed.
+struct SendBadge: View {
+    let sent: Bool
+    let accent: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: sent ? "checkmark" : "return")
+                .font(.system(size: 11, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+            Text(sent ? "Sent" : "Send")
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 12)
+        .frame(height: 26)
+        .background(Capsule(style: .continuous).fill(accent.opacity(sent ? 0.55 : 0.35)))
+        .glass(cornerRadius: nil, accent: accent)
+        .animation(.easeOut(duration: 0.2), value: sent)
     }
 }
 
@@ -114,6 +165,8 @@ struct LiveTextBox: View {
 /// a hairline edge and a soft shadow.
 private struct Glass: ViewModifier {
     let cornerRadius: CGFloat?
+    /// Ember's color, for a warm glow underneath and an edge that catches the light.
+    let accent: Color?
 
     func body(content: Content) -> some View {
         content
@@ -122,13 +175,24 @@ private struct Glass: ViewModifier {
                     let r = radius(for: geo.size)
                     let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
                     ZStack {
-                        // Soft shadow under the glass.
+                        // Soft shadow under the glass, warmed by Ember's color.
                         shape.fill(Color.black.opacity(0.3)).blur(radius: 8).offset(y: 3)
+                        if let accent {
+                            shape.fill(accent.opacity(0.28)).blur(radius: 12).offset(y: 4)
+                        }
                         HUDMaterial(radius: r)
                         // A faint lift at the top edge, like macOS overlays have.
                         shape.fill(LinearGradient(colors: [Color.white.opacity(0.06), .clear],
                                                   startPoint: .top, endPoint: .center))
-                        shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                        if let accent {
+                            // A thin warm edge, brightest along the bottom, like firelight.
+                            shape.strokeBorder(
+                                LinearGradient(colors: [Color.white.opacity(0.14), accent.opacity(0.75)],
+                                               startPoint: .top, endPoint: .bottom),
+                                lineWidth: 0.75)
+                        } else {
+                            shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+                        }
                     }
                 }
             )
@@ -142,7 +206,9 @@ private struct Glass: ViewModifier {
 
 extension View {
     /// Rounded glass; pass nil for a capsule.
-    func glass(cornerRadius: CGFloat?) -> some View { modifier(Glass(cornerRadius: cornerRadius)) }
+    func glass(cornerRadius: CGFloat?, accent: Color? = nil) -> some View {
+        modifier(Glass(cornerRadius: cornerRadius, accent: accent))
+    }
 }
 
 /// The system's dark frosted HUD material, blurring whatever is behind the window,

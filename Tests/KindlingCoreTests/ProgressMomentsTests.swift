@@ -38,3 +38,70 @@ final class ProgressMomentsTests: XCTestCase {
         XCTAssertTrue(log.dictated(on: day))
     }
 }
+
+final class WeeklyGraphTests: XCTestCase {
+    private let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "America/Chicago")!
+        return c
+    }()
+
+    private func day(_ offset: Int, from base: Date) -> Date {
+        cal.date(byAdding: .day, value: offset, to: base)!
+    }
+
+    func testLastSevenDaysOldestFirst() {
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+        var log = DictationLog()
+        log.add(.init(date: today, text: "one two three", seconds: 1), keepText: false, calendar: cal)
+        log.add(.init(date: day(-2, from: today), text: "four five", seconds: 1), keepText: false, calendar: cal)
+        let week = log.lastDays(7, today: today, calendar: cal)
+        XCTAssertEqual(week.count, 7)
+        XCTAssertEqual(week.last?.words, 3)
+        XCTAssertEqual(week[4].words, 2)
+        XCTAssertEqual(week.first?.words, 0)
+    }
+
+    func testWeekOverWeekChange() {
+        let today = Date(timeIntervalSince1970: 1_800_000_000)
+        var log = DictationLog()
+        log.add(.init(date: day(-8, from: today), text: "a b c d", seconds: 1), keepText: false, calendar: cal)
+        log.add(.init(date: today, text: "a b c d e f", seconds: 1), keepText: false, calendar: cal)
+        let summary = log.weekSummary(today: today, calendar: cal)
+        XCTAssertEqual(summary.words, 6)
+        XCTAssertEqual(summary.change, 50)
+        XCTAssertNil(DictationLog().weekSummary(today: today, calendar: cal).change)
+    }
+
+    func testOldSavesStillLoadAndGetDailyCounts() throws {
+        let old = #"{"entries":[{"date":0,"text":"hello there friend","seconds":2}],"totalWords":3,"totalSeconds":2,"days":["2001-01-01"]}"#
+        let log = try JSONDecoder().decode(DictationLog.self, from: Data(old.utf8))
+        XCTAssertEqual(log.totalWords, 3)
+        XCTAssertEqual(log.wordsByDay.values.reduce(0, +), 3)
+    }
+}
+
+final class FullScreenTests: XCTestCase {
+    let screen = CGSize(width: 1512, height: 982)
+
+    func testFullScreenWindowOfTheFrontApp() {
+        let movie = FullScreen.Window(ownerPID: 42, layer: 0, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        XCTAssertTrue(FullScreen.isFullScreen(windows: [movie], frontPID: 42, screen: screen))
+        XCTAssertFalse(FullScreen.isFullScreen(windows: [movie], frontPID: 7, screen: screen))
+    }
+
+    func testMaximizedWindowIsNotFullScreen() {
+        let zoomed = FullScreen.Window(ownerPID: 42, layer: 0, bounds: CGRect(x: 0, y: 33, width: 1512, height: 949))
+        XCTAssertFalse(FullScreen.isFullScreen(windows: [zoomed], frontPID: 42, screen: screen))
+    }
+
+    func testOverlaysDoNotCount() {
+        let menuBarLayer = FullScreen.Window(ownerPID: 42, layer: 25, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        XCTAssertFalse(FullScreen.isFullScreen(windows: [menuBarLayer], frontPID: 42, screen: screen))
+    }
+
+    func testOldSettingsHideEmberInFullScreenByDefault() throws {
+        let old = try JSONDecoder().decode(PetSettings.self, from: Data(#"{"palette":"ember"}"#.utf8))
+        XCTAssertTrue(old.hideInFullScreen)
+    }
+}

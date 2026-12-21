@@ -22,9 +22,16 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET"
 
-# Ad-hoc signature so macOS can remember the mic and Accessibility permissions.
-codesign --force --sign - --timestamp=none "$APP"
+# Ad-hoc signature, with a designated requirement that names the app by its
+# identifier only. macOS remembers Accessibility and microphone permissions by
+# this requirement, so every new version counts as the same app and keeps them,
+# instead of asking again after each update (a plain ad-hoc signature ties the
+# permission to one exact build).
+codesign --force --sign - --timestamp=none \
+  -r='designated => identifier "app.kindling.dictation"' "$APP"
 codesign --verify --verbose "$APP"
+codesign -d -r- "$APP" 2>&1 | grep -q 'designated => identifier "app.kindling.dictation"' \
+  || { echo "designated requirement missing" >&2; exit 1; }
 
 ditto -c -k --keepParent "$APP" dist/Kindling.zip
 

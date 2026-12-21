@@ -100,6 +100,8 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public var presence: Presence = .whileDictating
     /// The small bar at the bottom of the screen while you dictate.
     public var showListeningBar = true
+    /// Keep Ember out of the way while any app is full screen (movies, games, slides).
+    public var hideInFullScreen = true
     /// Where Ember sits on screen (bottom-left corner of its window). Nil = default spot.
     public var positionX: Double?
     public var positionY: Double?
@@ -110,7 +112,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case palette, accessory, trinket, effect, size, presence, showListeningBar
+        case palette, accessory, trinket, effect, size, presence, showListeningBar, hideInFullScreen
         case positionX, positionY, snoozedUntil, wordsDictated
     }
 
@@ -129,6 +131,7 @@ public struct PetSettings: Codable, Equatable, Sendable {
         size = get(.size, size)
         presence = get(.presence, presence)
         showListeningBar = get(.showListeningBar, showListeningBar)
+        hideInFullScreen = get(.hideInFullScreen, hideInFullScreen)
         let px: Double?? = try? c.decodeIfPresent(Double.self, forKey: .positionX)
         let py: Double?? = try? c.decodeIfPresent(Double.self, forKey: .positionY)
         let until: Date?? = try? c.decodeIfPresent(Date.self, forKey: .snoozedUntil)

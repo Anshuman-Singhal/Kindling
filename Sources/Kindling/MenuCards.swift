@@ -1,48 +1,104 @@
 import AppKit
+import Charts
 import SwiftUI
 import KindlingCore
 
 // MARK: - Stats in the menu
 
-/// The card at the top of the menu: Ember's level and your numbers.
+/// The card at the top of the menu: this week's words as a small graph, then
+/// your numbers, then Ember's level. Today's bar is in Ember's color.
 struct StatsMenuView: View {
     @ObservedObject var pet: PetModel
     @ObservedObject var history: HistoryStore
 
     var body: some View {
+        let accent = Color(hex: EmberColors.ramp(pet.settings.palette).b)
+        let week = history.log.lastDays(7)
+        let summary = history.log.weekSummary()
         let words = pet.settings.wordsDictated
         let level = PetGrowth.level(forWords: words)
-        let toNext = PetGrowth.wordsToNextLevel(from: words)
-        VStack(alignment: .leading, spacing: 8) {
+
+        VStack(alignment: .leading, spacing: 10) {
+            // This week
             HStack(alignment: .firstTextBaseline) {
-                Text("Ember · Level \(level)").font(.system(size: 13, weight: .semibold))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("This week").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(summary.words.formatted())
+                        .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                    + Text(" words").font(.system(size: 12)).foregroundColor(.secondary)
+                }
                 Spacer()
-                Text("\(words.formatted()) words").font(.system(size: 12)).foregroundStyle(.secondary)
+                if let change = summary.change {
+                    Text(change >= 0 ? "▲ \(change)%" : "▼ \(-change)%")
+                        .font(.system(size: 11, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(change >= 0 ? accent : Color.secondary)
+                        .help("Compared with the 7 days before")
+                }
             }
-            ProgressView(value: ProgressMoments.levelProgress(words: words))
-                .progressViewStyle(.linear)
-                .controlSize(.small)
-                .tint(Color(hex: EmberColors.ramp(pet.settings.palette).c))
-            Text(toNext.map { "\($0.formatted()) words to level \(level + 1)" } ?? "Top level reached")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+            WeekChart(days: week, accent: accent)
+                .frame(height: 64)
+
+            // Numbers
             HStack(spacing: 0) {
                 cell("\(history.log.streak())", "day streak")
                 cell("\(history.log.wordsPerMinute)", "words / min")
-                cell(ProgressMoments.duration(minutes: history.log.minutesSaved), "saved vs typing")
+                cell(ProgressMoments.duration(minutes: history.log.minutesSaved), "saved")
             }
-            .padding(.top, 2)
+
+            // Ember
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Ember · Level \(level)").font(.system(size: 11, weight: .medium))
+                    Spacer()
+                    Text(PetGrowth.wordsToNextLevel(from: words).map { "\($0.formatted()) to level \(level + 1)" } ?? "Top level")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                ProgressView(value: ProgressMoments.levelProgress(words: words))
+                    .progressViewStyle(.linear).controlSize(.mini).tint(accent)
+            }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
         .frame(width: 280, alignment: .leading)
     }
 
     private func cell(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(value).font(.system(size: 14, weight: .semibold, design: .rounded)).monospacedDigit()
             Text(label).font(.system(size: 10.5)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Seven small bars, one per day, with the day's initial under each.
+struct WeekChart: View {
+    let days: [DictationLog.Day]
+    let accent: Color
+
+    var body: some View {
+        Chart(days) { day in
+            BarMark(
+                x: .value("Day", day.date, unit: .day),
+                y: .value("Words", day.words)
+            )
+            .cornerRadius(3)
+            .foregroundStyle(isToday(day) ? AnyShapeStyle(accent.gradient) : AnyShapeStyle(Color.primary.opacity(0.22)))
+        }
+        .chartYAxis(.hidden)
+        .chartYScale(domain: 0...max(10, days.map(\.words).max() ?? 0))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day)) { value in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func isToday(_ day: DictationLog.Day) -> Bool {
+        Calendar.current.isDateInToday(day.date)
     }
 }
 
