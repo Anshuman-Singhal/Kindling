@@ -38,6 +38,15 @@ public enum AppleCleaner {
     /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
     public static func clean(_ transcript: String, style: String = "", context: AppContext = .other,
                              thorough: Bool = false) async -> String? {
+        guard let result = await run(transcript, style: style, context: context, thorough: thorough),
+              result.accepted else { return nil }
+        return result.output
+    }
+
+    /// The model's answer and whether the safety check took it. Nil if the model
+    /// isn't available or failed. Used by `clean` and by `--cleanup-check`.
+    public static func run(_ transcript: String, style: String = "", context: AppContext = .other,
+                           thorough: Bool = false) async -> (output: String, accepted: Bool)? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             guard case .available = SystemLanguageModel.default.availability else { return nil }
@@ -48,7 +57,7 @@ public enum AppleCleaner {
                 let options = GenerationOptions(sampling: .greedy)
                 let response = try await session.respond(to: SmartCleanup.prompt(for: transcript), options: options)
                 let output = SmartCleanup.unwrap(response.content)
-                return SmartCleanup.accept(input: transcript, output: output, thorough: thorough) ? output : nil
+                return (output, SmartCleanup.accept(input: transcript, output: output, thorough: thorough))
             } catch {
                 return nil
             }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Shared pieces for AI cleanup, whichever model runs it.
 public enum SmartCleanup {
-    /// What the model is told at the Light level (the default). Kept short:
+    /// What the model is told at the Light level. Kept short:
     /// long prompts make small models worse.
     public static let instructions = baseRules + "\n" + lightRule
 
@@ -14,6 +14,9 @@ public enum SmartCleanup {
     - Follow spoken self-corrections: when the user takes something back with phrases like \
     "scratch that", "delete that last part", "no, I mean", "make that Tuesday", \
     "actually, no" or "wait, no", apply the change and remove the correction words.
+    - Follow quick in-line corrections too: when the user says a word or phrase and right away \
+    replaces it, keep only the replacement. "agreed, or decided actually, to wait" becomes "decided to wait", \
+    "Tuesday, sorry, Wednesday" becomes "Wednesday", "the red one, I mean the blue one" becomes "the blue one".
     - When "actually" or "wait" is just part of a normal sentence ("I actually liked it", \
     "I can't wait to see you"), keep it and keep the sentence.
     - Remove filler words (um, uh, like, you know) and repeated words.
@@ -49,6 +52,9 @@ public enum SmartCleanup {
     false starts, tangled phrasing and broken grammar. For example "work with me through this by \
     starting by explaining everything" becomes "work through this with me, starting by explaining \
     everything", and "we was going" becomes "we were going".
+    - Cut false starts and restarts down to the words the user finished with: "I looked at to what the \
+    docs say" becomes "I looked at what the docs say", "when just when is it due" becomes "when is it due", \
+    and a chain like "we met and talked and so we agreed" becomes "We met, talked and agreed".
     - Keep the user's own words, tone and order wherever they already work. Don't make it more \
     formal, don't swap words for synonyms, and keep every idea and sentence.
     """

@@ -85,6 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Launch
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let level = CleanupLevel.valueToSave(saved: UserDefaults.standard.string(forKey: CleanupLevel.key),
+                                                setupDone: setupDone) {
+            UserDefaults.standard.set(level, forKey: CleanupLevel.key)
+        }
         buildMenu()
         pet.openRoom = { [weak self] in self?.openRoom() }
         pet.openSetup = { [weak self] in self?.openSetup() }
@@ -274,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let raw = screenFix(heardText)
                     let pressReturn = saidSend || sendArmed
                     sendArmed = false
-                    let thorough = UserDefaults.standard.string(forKey: "cleanupLevel") == "thorough"
+                    let thorough = CleanupLevel.isThorough(UserDefaults.standard.string(forKey: CleanupLevel.key))
                     var text = TextCleaner.clean(raw, thorough: thorough)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
                     // The app you're typing in, so the text can match it.
