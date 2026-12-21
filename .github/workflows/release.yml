@@ -60,4 +60,5 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | bash
           ```
           NOTES
-          gh release create "$TAG" dist/Kindling.dmg dist/Kindling.zip --target "$GITHUB_SHA" --title "Kindling $TAG" --notes-file notes.md
+          (cd dist && shasum -a 256 Kindling.zip > Kindling.zip.sha256)
+          gh release create "$TAG" dist/Kindling.dmg dist/Kindling.zip dist/Kindling.zip.sha256 --target "$GITHUB_SHA" --title "Kindling $TAG" --notes-file notes.md

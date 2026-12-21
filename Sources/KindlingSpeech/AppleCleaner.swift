@@ -36,16 +36,36 @@ public enum AppleCleaner {
     }
 
     /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
-    public static func clean(_ transcript: String) async -> String? {
+    public static func clean(_ transcript: String, style: String = "") async -> String? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             guard case .available = SystemLanguageModel.default.availability else { return nil }
             do {
-                let session = LanguageModelSession(instructions: SmartCleanup.instructions)
+                let session = LanguageModelSession(instructions: SmartCleanup.instructions(style: style))
                 let options = GenerationOptions(sampling: .greedy)
                 let response = try await session.respond(to: SmartCleanup.prompt(for: transcript), options: options)
                 let output = SmartCleanup.unwrap(response.content)
                 return SmartCleanup.accept(input: transcript, output: output) ? output : nil
+            } catch {
+                return nil
+            }
+        }
+        #endif
+        return nil
+    }
+
+    /// Edit Mode: applies a spoken instruction to selected text. Nil if the model
+    /// isn't available or its answer doesn't look like an edit.
+    public static func edit(_ text: String, instruction: String) async -> String? {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            guard case .available = SystemLanguageModel.default.availability else { return nil }
+            do {
+                let session = LanguageModelSession(instructions: SmartCleanup.editInstructions)
+                let response = try await session.respond(to: SmartCleanup.editPrompt(text: text, instruction: instruction),
+                                                         options: GenerationOptions(sampling: .greedy))
+                let output = SmartCleanup.unwrap(response.content)
+                return SmartCleanup.acceptEdit(original: text, output: output) ? output : nil
             } catch {
                 return nil
             }

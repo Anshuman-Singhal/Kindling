@@ -36,6 +36,16 @@ enum Paster {
         return true
     }
 
+    /// Presses Return in the app in front, for "send it".
+    static func pressReturn(after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            let source = CGEventSource(stateID: .combinedSessionState)
+            for keyDown in [true, false] {
+                CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: keyDown)?.post(tap: .cghidEventTap)
+            }
+        }
+    }
+
     /// Copies every item and type on the clipboard, so images and files survive too.
     private static func snapshot(of board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
         (board.pasteboardItems ?? []).map { item in

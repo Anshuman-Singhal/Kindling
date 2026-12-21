@@ -100,9 +100,23 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **Say it to fix it:** "scratch that", "delete that", "new line", "new paragraph". With Smart Cleanup: "actually…", "wait, no…", "make that Tuesday".
 - **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.
 - **Ember's Room** (menu bar flame → Ember's Room): dress Ember up. There are 10 colors, 16 things to wear (beanie, bow, cat ears, bandana, scarf, glasses, sunglasses, bow tie, top hat, party hat, headphones, flower crown, winter hat, crown, wizard hat, halo), 12 trinkets to keep nearby (star, leaf, heart, cocoa mug, book, marshmallow, music note, moon, cactus, rubber duck, snowflake, gem) and 4 effects (sparkles, hearts, snow, fireflies). You can also choose when Ember shows up (while you talk, always, or never) and its size. Ember grows as you dictate, and new things unlock as it levels up.
-- **Personal Words** (menu bar flame → Personal Words): one word per line to always spell it that way, or `what it hears -> what you want`.
+- **Personal Words & Style** (menu bar flame → Personal Words & Style…): one word per line to always spell it that way, or `what it hears -> what you want`. Under Writing Style, describe how you like to write ("casual, no exclamation marks") and Smart Cleanup follows it.
+- **Smart formatting:** with Smart Cleanup on, "first… second… third…" becomes a numbered list, and "five thousand dollars" becomes $5,000.
+- **Edit by voice:** select some text, hold the keys and say what to do, like "make this friendlier" or "turn this into bullet points". Kindling rewrites the selection in place. Needs Smart Cleanup (Apple Intelligence). Turn it off in the menu (Edit Selected Text by Voice).
+- **"Send it":** end with "send it" or "press enter" and Kindling presses Return after pasting, so a chat message goes straight out.
+- **History** (menu → History…): your last 100 dictations, kept only on your Mac, with copy buttons. Turn it off or clear it there.
+- **Stats:** Ember's Room shows your words per minute, minutes saved compared with typing, and your daily streak.
+- **Sounds:** a soft tick when Kindling starts listening and a pop when it pastes. Turn them off in the menu (Sounds).
 - **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in the menu (Learn My Corrections).
 - **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
+
+## Updates
+
+Kindling checks GitHub for a new release once a day (it only reads the public release page; nothing about you is sent). When one is out, the menu shows **Update to Kindling x.y…**. Click it and Kindling downloads the new version, checks its fingerprint (SHA-256) against the one published with the release, swaps itself out and restarts. Turn on **Install Updates Automatically** in the menu to skip the click; it waits until you're not dictating.
+
+Because Kindling isn't signed with a paid Apple certificate, macOS treats each new version as a new app for keyboard access. After an update, Kindling opens the setup guide at the keyboard step so you can switch it back on in a few seconds.
+
+If you installed 1.0.1 or earlier, install once more (DMG or the Terminal line above) to get the updater. After that, updates come in the app.
 
 ## Build from source
 
@@ -137,14 +151,14 @@ Kindling/
 ├── Design/                    Ember's pixel art as JSON, plus the wardrobe picture
 ├── scripts/                   bundle, sprite generator, test-count gate
 └── .github/workflows/         ci.yml: build, test, accuracy, idle CPU, screenshot
-                               release.yml: publishes Kindling.zip for each new version
+                               release.yml: publishes Kindling.dmg, .zip and .zip.sha256 for each new version
 ```
 
 Every change runs through CI on a macOS 26 machine: the tests, a check that no tests were deleted or skipped, a speech accuracy test (the system voice reads a sentence and the transcript must match), a launch check, and a screenshot of the app.
 
 To change Ember's art, edit `Design/ember-cozy.json` and run `python3 scripts/gen-sprites.py`. Each wearable follows Ember's head, face or neck as it moves, using the offsets stored in that file.
 
-To publish a new version, raise `AppInfo.version` (and the version in `Resources/Info.plist`) and merge to main; the release workflow builds, tests and attaches `Kindling.zip` to a new release.
+To publish a new version, raise `AppInfo.version` (and the version in `Resources/Info.plist`) and merge to main; the release workflow builds, tests and attaches `Kindling.dmg`, `Kindling.zip` and its SHA-256 to a new release. Installed copies pick it up within a day.
 
 ## License
 
