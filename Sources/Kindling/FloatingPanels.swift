@@ -143,7 +143,7 @@ final class BarPanelController {
 
     func show() {
         if let screen = NSScreen.main?.visibleFrame, !panel.isVisible {
-            panel.setFrameOrigin(NSPoint(x: screen.midX - panel.frame.width / 2, y: screen.minY + 12))
+            panel.setFrameOrigin(NSPoint(x: screen.midX - panel.frame.width / 2, y: screen.minY - 2))
         }
         PanelMotion.show(panel, rise: 6)
     }

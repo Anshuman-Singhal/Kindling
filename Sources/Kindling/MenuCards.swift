@@ -155,7 +155,7 @@ struct CardView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .frame(width: CardController.size.width - 16, alignment: .leading)
+        .frame(width: 280, alignment: .leading)
         .glass(cornerRadius: 14)
         .frame(width: CardController.size.width, height: CardController.size.height, alignment: .center)
     }
@@ -164,7 +164,9 @@ struct CardView: View {
 /// A small glass card that floats on screen for a moment.
 @MainActor
 final class CardController {
-    static let size = CGSize(width: 280, height: 96)
+    // Wider and taller than the card itself, so its soft shadow fades out
+    // before the edge of the window instead of being cut off.
+    static let size = CGSize(width: 330, height: 140)
     let model = CardModel()
     private let panel: FloatingPanel
     private var hideWork: DispatchWorkItem?

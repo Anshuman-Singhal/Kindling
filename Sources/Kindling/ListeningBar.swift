@@ -18,12 +18,12 @@ struct ListeningBar: View {
             pill
         }
         .animation(.easeOut(duration: 0.18), value: model.liveText.isEmpty)
+        .padding(.bottom, 16) // room for the shadow to fade out
         .frame(width: ListeningBar.panelSize.width, height: ListeningBar.panelSize.height, alignment: .bottom)
-        .padding(.bottom, 2)
     }
 
     /// Room for the live text box above the pill. The empty part is see-through.
-    static let panelSize = CGSize(width: 480, height: 176)
+    static let panelSize = CGSize(width: 480, height: 196)
 
     private var pill: some View {
         ZStack {
