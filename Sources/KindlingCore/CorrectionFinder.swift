@@ -26,6 +26,18 @@ public enum CorrectionFinder {
 
         var found: [Correction] = []
         for (old, new) in substitutions(a, b) {
+            if old.contains(" ") {
+                // A few words fixed into one, like "N slash A" → "N/A" or "cal she" → "Kalshi".
+                guard old.split(separator: " ").allSatisfy({ pastedWords.contains($0.lowercased()) }),
+                      new.count >= 2, new.count <= 40, new.contains(where: \.isLetter),
+                      new.allSatisfy({ $0.isLetter || $0.isNumber || "/.&'-".contains($0) }),
+                      looksLikeAPhraseFix(old, new),
+                      !known.entries.contains(where: { $0.heard.caseInsensitiveCompare(old) == .orderedSame }),
+                      !found.contains(where: { $0.heard == old })
+                else { continue }
+                found.append(Correction(heard: old, written: new))
+                continue
+            }
             guard pastedWords.contains(old.lowercased()),
                   old != new,
                   new.count >= 2, new.count <= 40,
@@ -47,7 +59,20 @@ public enum CorrectionFinder {
         return Double(distance) / Double(max(a.count, b.count)) <= 0.5
     }
 
-    /// Pairs of words where one word was swapped for exactly one other word.
+    /// Several heard words fixed into one: the fix's letters appear in order in what
+    /// was heard ("N slash A" → "N/A"), or it's spelled close to them joined up.
+    static func looksLikeAPhraseFix(_ old: String, _ new: String) -> Bool {
+        let heard = Array(old.lowercased().filter { $0.isLetter || $0.isNumber })
+        let written = Array(new.lowercased().filter { $0.isLetter || $0.isNumber })
+        guard !written.isEmpty else { return false }
+        var i = 0
+        for ch in heard where i < written.count && ch == written[i] { i += 1 }
+        if i == written.count { return true }
+        return Double(editDistance(heard, written)) / Double(max(heard.count, written.count)) <= 0.5
+    }
+
+    /// Pairs where one word was swapped for exactly one other word, or two to
+    /// five words were fixed into one (returned joined with spaces).
     static func substitutions(_ a: [String], _ b: [String]) -> [(String, String)] {
         // Longest common subsequence, then walk the gaps between matches.
         let n = a.count, m = b.count
@@ -61,7 +86,7 @@ public enum CorrectionFinder {
         var i = 0, j = 0
         var gapA: [String] = [], gapB: [String] = []
         func flush() {
-            if gapA.count == 1 && gapB.count == 1 { pairs.append((gapA[0], gapB[0])) }
+            if gapB.count == 1 && (1...5).contains(gapA.count) { pairs.append((gapA.joined(separator: " "), gapB[0])) }
             gapA = []; gapB = []
         }
         while i < n || j < m {

@@ -60,6 +60,7 @@ public enum TextCleaner {
         var text = raw
         text = applyLineBreaks(text)
         text = removeFillers(text)
+        text = applySlashes(text)
         if thorough { text = removeFillerPhrases(text) }
         text = applyUndo(text)
         text = collapseStutters(text)
@@ -88,6 +89,22 @@ public enum TextCleaner {
         t = replace(t, #"(?i)(^|[.!?]\s+)(?:yeah|so|okay so|ok so|like|basically|well)\s*,\s*"#, with: "$1")
         // ", you know." at the end of a sentence.
         t = replace(t, #"(?i),\s*(?:you know|i guess|basically)\s*([.!?])"#, with: "$1")
+        return t
+    }
+
+    /// "N slash A" → "N/A", "and slash or" → "and/or", "A forward slash B" → "A/B".
+    static func applySlashes(_ text: String) -> String {
+        var t = replace(text, #"(?i)\bforward slash\b"#, with: "slash")
+        // Repeat so chains like "a slash b slash c" all join.
+        for _ in 0..<3 {
+            t = replace(t, #"(?i)\b([\p{L}\p{N}]+)[ ,]+slash[ ,]+([\p{L}\p{N}]+)\b"#, with: "$1/$2")
+        }
+        // Single letters on both sides are an abbreviation: "n/a" → "N/A", "w/o" → "W/O".
+        guard let letters = try? NSRegularExpression(pattern: #"(?<![\p{L}\p{N}/])([\p{L}](?:/[\p{L}])+)(?![\p{L}\p{N}/])"#) else { return t }
+        for match in letters.matches(in: t, range: NSRange(t.startIndex..., in: t)).reversed() {
+            guard let range = Range(match.range, in: t) else { continue }
+            t.replaceSubrange(range, with: t[range].uppercased())
+        }
         return t
     }
 

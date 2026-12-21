@@ -20,7 +20,8 @@ public enum SmartCleanup {
     - Fix punctuation and capitalization.
     - Format naturally: when the user lists several items ("first…, second…" or "one…, two…"), \
     write a numbered list, one item per line. Write amounts, prices, times, dates and \
-    percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
+    percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM"), \
+    and spoken symbols as symbols ("N slash A" → "N/A", "and slash or" → "and/or").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
     - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
     """
