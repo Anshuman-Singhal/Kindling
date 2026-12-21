@@ -106,11 +106,16 @@ struct RoomView: View {
             ForEach(items, id: \.self) { item in
                 let locked = unlock(item) > level
                 Button { if !locked { pick(item) } } label: {
-                    VStack(spacing: 4) {
-                        EmberView(model: model, size: 40, moodOverride: .idle, settingsOverride: preview(item))
-                            .opacity(locked ? 0.3 : 1)
-                        Text(locked ? "Level \(unlock(item))" : item[keyPath: title])
-                            .font(.caption).foregroundStyle(locked ? .secondary : .primary)
+                    VStack(spacing: 3) {
+                        EmberView(model: model, size: 52, moodOverride: .idle, settingsOverride: preview(item))
+                            .opacity(locked ? 0.35 : 1)
+                        Text(item[keyPath: title])
+                            .font(.caption).lineLimit(1)
+                            .foregroundStyle(locked ? .secondary : .primary)
+                        if locked {
+                            Label("Level \(unlock(item))", systemImage: "lock.fill")
+                                .font(.system(size: 9)).foregroundStyle(.secondary)
+                        }
                     }
                     .padding(6)
                     .frame(maxWidth: .infinity)
