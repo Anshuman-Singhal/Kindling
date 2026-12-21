@@ -57,11 +57,35 @@ Step by step:
 | Speech to text | NVIDIA Parakeet TDT 0.6B v2, English (CC-BY-4.0), via [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) | Your Mac's Neural Engine | about 0.5 GB | Once, to download the model on first launch |
 | Smart Cleanup | Apple's on-device foundation model (part of macOS 26) | Your Mac | Nothing extra; it's part of macOS | Never |
 | Basic cleanup, Screen Words and word list | Plain rules written in Swift | Your Mac | A few KB | Never |
-| The app itself | Swift, AppKit and SwiftUI | Your Mac | about 22 MB | Never |
+| The app itself | Swift, AppKit and SwiftUI | Your Mac | about 25 MB | Never |
 
 **Offline and private.** After the speech model is downloaded, your speech never touches the network. The only time Kindling goes online is a once-a-day check of this repo's public releases page for updates. Audio stays in memory only for the few seconds it takes to transcribe. On disk, Kindling keeps your settings, your personal words, your stats and (unless you turn History off) your last 100 dictations, all in your own user folder. The text Kindling pastes is marked so clipboard managers don't keep it. Screen Words reads the text around your cursor only when you start talking, holds it in memory for that one dictation, and never reads password fields, secure input or password managers.
 
 **Light on battery.** The microphone and audio engine are fully shut down between dictations. When Ember is idle or asleep it's a still picture; it only animates (at 8 frames a second) while you're dictating. No timers run while nothing is happening.
+
+## How heavy is it?
+
+**On disk**
+
+| Part | Size |
+|---|---|
+| Download (Kindling.dmg) | 12 MB |
+| The app, installed | 25 MB |
+| Speech model, downloaded once on first launch | 450 MB |
+| Smart Cleanup | Nothing extra. It uses Apple's on-device model, which macOS already keeps when Apple Intelligence is on. |
+| **Total** | **about 0.5 GB** |
+
+**While it runs** (measured on a MacBook Air with an M4 chip, 16 GB, macOS 26.5.1)
+
+| | Idle in the menu bar | While you dictate |
+|---|---|---|
+| Memory | 80 MB | 145 MB at the peak |
+| CPU | 0 to 1.5% | 16% at the peak |
+
+- **Idle means idle:** while it waits, Kindling uses no GPU and wakes your Mac 0 times a second.
+- **Speed:** the speech model turns 30 seconds of talking into text in about a second.
+- **Battery:** Activity Monitor's 12-hour energy average for Kindling is about 3. Between dictations the microphone is off and nothing runs.
+- **First launch:** after the download, the Mac spends about half a minute getting the speech model ready. After that it loads in under a second.
 
 ## Install
 
