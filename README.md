@@ -14,7 +14,7 @@ Step by step:
 2. **Kindling listens.** The microphone turns on only now, and a small bar appears at the bottom of the screen with Ember beside it.
 3. **Speech becomes text.** When you stop, the recording goes to an on-device speech model (NVIDIA's Parakeet, English) running on your Mac's Neural Engine.
 4. **The text gets cleaned up.** Filler words and stutters go, "new line" becomes a line break, and "scratch that" deletes what you just said. On Macs with Apple Intelligence, Apple's built-in on-device model also follows natural corrections like "wait, delete that last part" or "actually, make it 3 pm".
-5. **Your words are spelled your way.** Your Personal Words list fixes names and terms.
+5. **Your words are spelled your way.** Your Personal Words list fixes names and terms. If Kindling gets a name wrong and you fix it by hand, it notices and asks whether to remember the fix.
 6. **The text is typed for you.** Kindling pastes it at your cursor and then puts your clipboard back the way it was.
 7. **Ember reacts and rests.** Ember hops, then tucks away. When nothing is happening, Kindling does no work at all.
 
@@ -59,7 +59,7 @@ Step by step:
 | Basic cleanup and word list | Plain rules written in Swift | Your Mac | A few KB | Never |
 | The app itself | Swift, AppKit and SwiftUI | Your Mac | about 22 MB | Never |
 
-**Offline and private.** After the speech model is downloaded, Kindling never uses the network. Audio stays in memory only for the few seconds it takes to transcribe, and nothing is written to disk except your settings.
+**Offline and private.** After the speech model is downloaded, Kindling never uses the network. Audio stays in memory only for the few seconds it takes to transcribe, and nothing is written to disk except your settings and the words you choose to save.
 
 **Light on battery.** The microphone and audio engine are fully shut down between dictations. When Ember is idle or asleep it's a still picture; it only animates (at 8 frames a second) while you're dictating. No timers run while nothing is happening.
 
@@ -88,6 +88,7 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.
 - **Ember's Room** (menu bar flame → Ember's Room): dress Ember up. There are 10 colors, 16 things to wear (beanie, bow, cat ears, bandana, scarf, glasses, sunglasses, bow tie, top hat, party hat, headphones, flower crown, winter hat, crown, wizard hat, halo), 12 trinkets to keep nearby (star, leaf, heart, cocoa mug, book, marshmallow, music note, moon, cactus, rubber duck, snowflake, gem) and 4 effects (sparkles, hearts, snow, fireflies). You can also choose when Ember shows up (while you talk, always, or never) and its size. Ember grows as you dictate, and new things unlock as it levels up.
 - **Personal Words** (menu bar flame → Personal Words): one word per line to always spell it that way, or `what it hears -> what you want`.
+- **Learn my corrections:** if Kindling types "Erjan" and you change it to "Arjun", a small card asks "Add “Arjun” to your words?". Click Add and it's spelled right from then on. Kindling only looks at the text field it just typed into, only for 30 seconds afterwards, and saves nothing unless you click Add. Turn it off in the menu (Learn My Corrections).
 - **Copy Last Dictation:** in the menu, in case a paste went somewhere unexpected.
 
 ## Build from source
@@ -112,6 +113,7 @@ Kindling/
 │   │   ├── TextCleaner        fillers, stutters, "scratch that", new lines
 │   │   ├── SmartCleanup       prompt and safety check for the AI cleanup
 │   │   ├── WordList           personal words
+│   │   ├── CorrectionFinder   spots words you fixed by hand after a paste
 │   │   ├── PasteText          spacing and clipboard rules
 │   │   ├── Pet, EmberArt      Ember's settings, wardrobe, growth, moods and animation
 │   │   └── EmberSprites       generated from Design/*.json

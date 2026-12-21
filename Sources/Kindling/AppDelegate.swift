@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var petPanel = PetPanelController(model: pet)
     private lazy var barPanel = BarPanelController(model: pet)
     private let setup = SetupModel()
+    private let corrections = CorrectionWatcher()
+    private let learnItem = NSMenuItem(title: "Learn My Corrections", action: #selector(toggleLearn), keyEquivalent: "")
     private var roomWindow: NSWindow?
     private var setupWindow: NSWindow?
     private var wordsWindow: NSWindow?
@@ -114,6 +116,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(snoozeItem)
         smartItem.target = self
         menu.addItem(smartItem)
+        learnItem.target = self
+        learnItem.toolTip = "When you fix a word Kindling typed, offer to add it to your personal words"
+        menu.addItem(learnItem)
         menu.addItem(.separator())
 
         menu.addItem(item("Setup Guide…", #selector(openSetup)))
@@ -135,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func handle(_ action: HotkeyMachine.Action) {
         switch action {
         case .startRecording:
+            corrections.stop()
             guard Recorder.hasMicrophoneAccess else {
                 Task { _ = await Recorder.askForMicrophoneAccess() }
                 return
@@ -162,7 +168,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if !text.isEmpty {
                         lastText = text
                         lastClipItem.isHidden = false
-                        Paster.paste(PasteText.prepare(text))
+                        if Paster.paste(PasteText.prepare(text)) {
+                            corrections.watch(pasted: text)
+                        }
                         pet.didPaste(text)
                         lingerUntil = Date().addingTimeInterval(PetMood.happyFor + 0.7)
                     }
@@ -257,6 +265,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func snoozeTomorrow() { pet.snoozeUntilTomorrow() }
     @objc private func wakeEmber() { pet.wake() }
 
+    @objc private func toggleLearn() {
+        corrections.isOn.toggle()
+        if !corrections.isOn { corrections.stop() }
+        render()
+    }
+
     @objc private func toggleSmart() {
         smartCleanupOn.toggle()
         render()
@@ -290,6 +304,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.button?.image = FlameIcon.image(for: state)
         stateItem.title = state.menuTitle
         accessItem.isHidden = HotkeyMonitor.hasAccessibilityAccess
+        learnItem.state = corrections.isOn ? .on : .off
         let snoozed = pet.settings.isSnoozed(at: Date())
         snoozeItem.title = snoozed ? "Ember is snoozing" : "Snooze Ember"
         switch AppleCleaner.status {
