@@ -35,7 +35,7 @@ struct SettingsView: View {
                 row("Smart Cleanup", smartCleanupNote, smartCleanupAvailable ? $smartCleanup : .constant(false))
                     .disabled(!smartCleanupAvailable)
                 row("Screen Words", "Spells names and terms the way they appear on your screen. Never reads password fields, and keeps nothing.", $screenWords)
-                row("Match the app you're in", "Terminal: no capital or period. Chat apps: no period on one sentence. Code editors: no period on short phrases.", $matchApp)
+                row("Match the app you're in", "Terminal: no capital or period. Chat apps: no closing period. Code editors: no period on short phrases. Works the same whether you hold or double-tap.", $matchApp)
                 row("Learn my corrections", "When you fix a word Kindling typed, offers to add it to your personal words.", $learnCorrections)
                 row("Edit selected text by voice", "Select text, hold the keys and say something like “make this friendlier”.", $editMode)
                 row("Live text in double-tap mode", "Shows your words at the bottom of the screen as you talk.", $liveText)

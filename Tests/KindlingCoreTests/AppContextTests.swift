@@ -18,7 +18,7 @@ final class AppContextTests: XCTestCase {
 
     func testChatDropsThePeriodOnOneSentence() {
         XCTAssertEqual(AppContext.chat.adapt("See you at seven."), "See you at seven")
-        XCTAssertEqual(AppContext.chat.adapt("See you at seven. Bring snacks."), "See you at seven. Bring snacks.")
+        XCTAssertEqual(AppContext.chat.adapt("See you at seven. Bring snacks."), "See you at seven. Bring snacks")
         XCTAssertEqual(AppContext.chat.adapt("Are you coming?"), "Are you coming?")
     }
 
@@ -62,5 +62,13 @@ final class ReviewFixTests: XCTestCase {
         let w = FullScreen.Window(ownerPID: 1, layer: 0, bounds: CGRect(x: 0, y: 32, width: 1470, height: 924))
         XCTAssertFalse(FullScreen.isFullScreen(windows: [w], frontPID: 1, screen: CGSize(width: 1470, height: 956)))
         XCTAssertTrue(FullScreen.isFullScreen(windows: [w], frontPID: 1, screen: CGSize(width: 1470, height: 956), topInset: 32))
+    }
+
+    /// A long hands-free (double-tap) message in a chat app ends like a short one.
+    func testLongChatMessageHasNoClosingPeriod() {
+        let long = "So the plan for Saturday is a picnic by the lake. Everyone brings one snack. Let me know if you need a ride."
+        XCTAssertEqual(AppContext.chat.adapt(long), String(long.dropLast()))
+        XCTAssertEqual(AppContext.chat.adapt("Wait for me... I'm close."), "Wait for me... I'm close")
+        XCTAssertEqual(AppContext.chat.adapt("Can you make it? Let me know!"), "Can you make it? Let me know!")
     }
 }
