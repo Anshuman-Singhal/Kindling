@@ -380,6 +380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let date = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
                 self.history.add(String(repeating: sample, count: repeats), seconds: Double(repeats) * 3.2, date: date)
             }
+            self.setupWindow?.orderOut(nil)
             self.openStats()
             if let screen = NSScreen.main?.visibleFrame {
                 self.statsWindow?.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 660, y: screen.maxY - 10))
