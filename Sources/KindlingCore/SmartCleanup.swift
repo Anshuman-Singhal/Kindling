@@ -2,8 +2,12 @@ import Foundation
 
 /// Shared pieces for AI cleanup, whichever model runs it.
 public enum SmartCleanup {
-    /// What the model is told. Kept short: long prompts make small models worse.
-    public static let instructions = """
+    /// What the model is told at the Light level (the default). Kept short:
+    /// long prompts make small models worse.
+    public static let instructions = baseRules + "\n" + lightRule
+
+    /// Rules for every level.
+    static let baseRules = """
     You clean up dictated text. The user spoke it aloud and it was transcribed.
     Return only the final text the user meant to write. No quotes, no comments.
     Rules:
@@ -19,21 +23,32 @@ public enum SmartCleanup {
     percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
     - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
+    """
+
+    /// Light: your exact wording.
+    static let lightRule = """
     - Change as little as possible. Never rephrase, reorder or swap words for synonyms: \
     "we're having two conversations" must stay "We're having two conversations".
     """
 
-    /// Extra rule for the Thorough cleanup level.
+    /// Thorough: still your words, but verbal slips are fixed so the text says what you meant.
     public static let thoroughRule = """
-    - Also remove filler phrases that add nothing, like "yeah", "so", "like", "you know", \
-    "kind of", "sort of", "basically", "literally", "I guess" and "I feel like", when they are \
-    only filler. Keep them when they carry meaning ("what kind of car", "I like it").
+    - Also remove filler words and phrases that add nothing, like "yeah", "so", "like", "you know", \
+    "actually", "just", "really", "honestly", "kind of", "sort of", "basically", "literally", \
+    "go ahead and", "I guess" and "I feel like", when they are only filler: "I haven't actually \
+    gotten a chance" becomes "I haven't gotten a chance". Keep them when they carry meaning \
+    ("what kind of car", "I like it", "actually, make it Tuesday").
+    - Fix verbal slips so the text says what the user clearly meant: doubled or misplaced words, \
+    false starts, tangled phrasing and broken grammar. For example "work with me through this by \
+    starting by explaining everything" becomes "work through this with me, starting by explaining \
+    everything", and "we was going" becomes "we were going".
+    - Keep the user's own words, tone and order wherever they already work. Don't make it more \
+    formal, don't swap words for synonyms, and keep every idea and sentence.
     """
 
     /// The instructions plus the user's own writing style, if they set one.
     public static func instructions(style: String, thorough: Bool = false) -> String {
-        var text = instructions
-        if thorough { text += "\n" + thoroughRule }
+        var text = thorough ? baseRules + "\n" + thoroughRule : instructions
         let s = style.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.isEmpty { text += "\n- Follow the user's writing style: \(s.prefix(400))" }
         return text
@@ -145,20 +160,24 @@ public enum SmartCleanup {
     /// Keeps at least 85% of your words (formatting words aside) and adds almost none.
     /// Words Thorough may take out as filler.
     static let fillerPhraseWords: Set<String> = ["yeah", "so", "like", "you", "know", "kind", "sort", "of",
-        "basically", "literally", "i", "guess", "feel", "just", "really", "okay", "ok", "right", "well"]
+        "basically", "literally", "i", "guess", "feel", "just", "really", "okay", "ok", "right", "well",
+        "actually", "honestly", "go", "ahead"]
 
     static func isTidyUp(inWords: [String], outWords: [String], thorough: Bool = false) -> Bool {
         let content = inWords.filter {
             !TextCleaner.fillers.contains($0) && !formatWords.contains($0) && !(thorough && fillerPhraseWords.contains($0))
         }
+        // Thorough may untangle a phrase ("by starting by" → "starting by"), so it gets a little more room.
+        let minKept = thorough ? 0.8 : 0.85
+        let maxAdded = thorough ? 0.2 : 0.12
         let outSet = Set(outWords)
         if !content.isEmpty {
             let kept = content.filter { outSet.contains($0) }.count
-            if Double(kept) / Double(content.count) < 0.85 { return false }
+            if Double(kept) / Double(content.count) < minKept { return false }
         }
         let said = Set(inWords)
         let added = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) && !formatWords.contains($0) }.count
-        return outWords.isEmpty || Double(added) / Double(outWords.count) <= 0.12
+        return outWords.isEmpty || Double(added) / Double(outWords.count) <= maxAdded
     }
 
     /// Phrases that mean the speaker took something back, so a bigger cut is expected.

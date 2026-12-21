@@ -1,0 +1,48 @@
+import XCTest
+@testable import KindlingCore
+
+/// Thorough keeps your words but fixes verbal slips; Light keeps your exact wording.
+final class ThoroughCleanupTests: XCTestCase {
+    func testThoroughAsksTheModelToFixSlips() {
+        let thorough = SmartCleanup.instructions(style: "", thorough: true)
+        XCTAssertTrue(thorough.contains("verbal slips"))
+        XCTAssertTrue(thorough.contains("starting by explaining"))
+        XCTAssertFalse(thorough.contains("Never rephrase"))
+        XCTAssertTrue(thorough.contains("Keep every sentence"))
+    }
+
+    func testLightKeepsExactWording() {
+        let light = SmartCleanup.instructions(style: "", thorough: false)
+        XCTAssertTrue(light.contains("Never rephrase"))
+        XCTAssertFalse(light.contains("verbal slips"))
+    }
+
+    func testThoroughAcceptsAFixedSlip() {
+        let said = "So why don't you go ahead and work with me through this by starting by explaining everything and giving me a rundown"
+        let fixed = "Why don't you go ahead and work through this with me, starting by explaining everything and giving me a rundown."
+        XCTAssertTrue(SmartCleanup.accept(input: said, output: fixed, thorough: true))
+    }
+
+    func testThoroughFixesGrammar() {
+        XCTAssertTrue(SmartCleanup.accept(input: "we was going to the store after the meeting with Sam",
+                                          output: "We were going to the store after the meeting with Sam.", thorough: true))
+    }
+
+    func testThoroughStillRejectsARewrite() {
+        let said = "we're having two different conversations right now and I think we should pick one"
+        let rewritten = "We seem to be discussing separate topics, so let's choose a single focus."
+        XCTAssertFalse(SmartCleanup.accept(input: said, output: rewritten, thorough: true))
+    }
+
+    func testThoroughStillRejectsDroppedSentences() {
+        let said = "I finished the slides for Monday. I still need the budget numbers from Priya. Can you remind me to ask her tomorrow morning before standup"
+        XCTAssertFalse(SmartCleanup.accept(input: said, output: "I finished the slides for Monday.", thorough: true))
+    }
+
+    func testThoroughDropsFillerActually() {
+        XCTAssertTrue(SmartCleanup.instructions(style: "", thorough: true).contains("haven't gotten a chance"))
+        let said = "I haven't actually gotten a chance to look at the council's list of decisions or the document so go ahead and start looking over this"
+        let tidy = "I haven't gotten a chance to look at the council's list of decisions or the document. Start looking over this."
+        XCTAssertTrue(SmartCleanup.accept(input: said, output: tidy, thorough: true))
+    }
+}
