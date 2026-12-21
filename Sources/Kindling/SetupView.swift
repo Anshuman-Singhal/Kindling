@@ -35,6 +35,7 @@ struct SetupView: View {
     var finish: () -> Void
 
     @State private var chatDraft = ""
+    @State private var openAtLogin = true
     @State private var sentMessages: [String] = []
     @FocusState private var focused: Field?
     private enum Field { case hold, chat }
@@ -97,7 +98,10 @@ struct SetupView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             } else {
-                Button("Finish") { finish() }
+                Button("Finish") {
+                    if openAtLogin != LoginItem.isOn { LoginItem.set(openAtLogin) }
+                    finish()
+                }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
@@ -240,11 +244,19 @@ struct SetupView: View {
     }
 
     private var speechModel: some View {
-        let ready = model.state != .preparing
+        let failed = model.modelError != nil
+        let ready = model.state != .preparing && !failed
         return page(ready ? .happy : .thinking, "The speech model",
-                    "A one-time download of about 600 MB. After that, Kindling works fully offline.") {
+                    "A one-time download of about 0.5 GB. After that, Kindling works fully offline.") {
             panel {
-                if ready {
+                if failed {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Text("The download didn't finish.").font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Button("Try Again") { model.retryModel() }
+                    }
+                } else if ready {
                     status(true, "Speech model ready", "")
                 } else {
                     HStack(spacing: 8) {
@@ -326,7 +338,11 @@ struct SetupView: View {
                         chatDraft = ""
                     }
             }
+            Toggle("Open Kindling when you log in", isOn: $openAtLogin)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 12.5))
+                .padding(.top, 2)
         }
-        .onAppear { focused = .chat }
+        .onAppear { focused = .chat; openAtLogin = true }
     }
 }

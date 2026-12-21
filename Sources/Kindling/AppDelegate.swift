@@ -136,13 +136,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         render()
         updatePresence()
 
+        pet.retryModel = { [weak self] in self?.prepareModel() }
+        prepareModel()
+    }
+
+    /// Downloads (first time) and loads the speech model. If that fails, says so
+    /// (in the menu, the setup guide and when you try to dictate) with a way to retry,
+    /// instead of looking ready.
+    private func prepareModel() {
+        pet.modelError = nil
+        if state == .idle { state = .preparing }
         Task {
             do {
                 try await transcriber.prepare()
             } catch {
                 NSLog("Kindling: speech model failed to load: \(error)")
+                pet.modelError = "The speech model didn't finish downloading. Check your internet connection and try again."
             }
             if state == .preparing { state = .idle }
+            render()
         }
     }
 
@@ -224,6 +236,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch action {
         case .startRecording:
             corrections.stop()
+            if pet.modelError != nil {
+                let m = noticeCard.model
+                m.icon = "exclamationmark.triangle.fill"; m.tint = .orange
+                m.title = "Speech model isn't ready"
+                m.detail = "Trying the download again now. Keep Kindling open."
+                m.progress = -1
+                let screen = NSScreen.main?.visibleFrame ?? .zero
+                noticeCard.show(above: NSPoint(x: screen.midX, y: screen.minY + 56), for: 6)
+                prepareModel()
+                return
+            }
             guard Recorder.hasMicrophoneAccess else {
                 Task { _ = await Recorder.askForMicrophoneAccess() }
                 return
@@ -264,13 +287,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let (raw, saidSend) = TextCleaner.takeSendCommand(heard)
                     let pressReturn = saidSend || sendArmed
                     sendArmed = false
-                    var text = TextCleaner.clean(raw)
+                    let thorough = UserDefaults.standard.string(forKey: "cleanupLevel") == "thorough"
+                    var text = TextCleaner.clean(raw, thorough: thorough)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
                     // The app you're typing in, so the text can match it.
                     let context = matchAppOn
                         ? AppContext.kind(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) : .other
-                    if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style),
-                       let smart = await AppleCleaner.clean(raw, style: style, context: context) {
+                    if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style, thorough: thorough),
+                       let smart = await AppleCleaner.clean(raw, style: style, context: context, thorough: thorough) {
                         text = smart
                     }
                     text = context.adapt(words.apply(to: text))
@@ -698,7 +722,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func render() {
         statusItem?.button?.image = FlameIcon.image(for: state)
-        stateItem.title = state.menuTitle
+        stateItem.title = pet.modelError != nil ? "Speech model didn't download. Open Setup Guide to retry" : state.menuTitle
         accessItem.isHidden = HotkeyMonitor.hasAccessibilityAccess
         learnItem.state = corrections.isOn ? .on : .off
         soundsItem.state = Sounds.isOn ? .on : .off

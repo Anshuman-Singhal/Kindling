@@ -43,8 +43,11 @@ public enum TextCleaner {
         let lower = t.lowercased()
         for phrase in sendPhrases where lower.hasSuffix(phrase) {
             let start = t.index(t.endIndex, offsetBy: -phrase.count)
-            // Only a whole phrase at the end counts ("descend it" doesn't).
-            if start == t.startIndex || !t[t.index(before: start)].isLetter {
+            // Only a command said on its own counts: at the start, or right after a
+            // comma or the end of a sentence. "Sounds good. Send it." sends;
+            // "and I'll send it" or "descend it" don't.
+            let before = t[..<start].trimmingCharacters(in: .whitespaces)
+            if before.isEmpty || ",.!?".contains(before.last!) {
                 var rest = String(t[..<start]).trimmingCharacters(in: .whitespaces)
                 while let last = rest.last, ",".contains(last) { rest.removeLast() }
                 return (rest, true)
@@ -53,10 +56,11 @@ public enum TextCleaner {
         return (raw, false)
     }
 
-    public static func clean(_ raw: String) -> String {
+    public static func clean(_ raw: String, thorough: Bool = false) -> String {
         var text = raw
         text = applyLineBreaks(text)
         text = removeFillers(text)
+        if thorough { text = removeFillerPhrases(text) }
         text = applyUndo(text)
         text = collapseStutters(text)
         text = tidy(text)
@@ -69,6 +73,21 @@ public enum TextCleaner {
         var t = text
         t = replace(t, #",?\s*\bnew paragraph\b[,.]?\s*"#, with: "\n\n")
         t = replace(t, #",?\s*\bnew line\b[,.]?\s*"#, with: "\n")
+        return t
+    }
+
+    /// Thorough cleanup, without the AI model: only the safe cases, where the
+    /// phrase is set off by commas or opens the sentence, so "what kind of car"
+    /// and "I like it" are never touched.
+    static func removeFillerPhrases(_ text: String) -> String {
+        var t = text
+        let phrases = "you know|i mean|kind of|sort of|basically|literally|like|i guess"
+        // ", you know," inside a sentence.
+        t = replace(t, #"(?i),\s*(?:"# + phrases + #")\s*,"#, with: ",")
+        // "Yeah, " / "So, " / "Like, " / "Basically, " opening a sentence.
+        t = replace(t, #"(?i)(^|[.!?]\s+)(?:yeah|so|okay so|ok so|like|basically|well)\s*,\s*"#, with: "$1")
+        // ", you know." at the end of a sentence.
+        t = replace(t, #"(?i),\s*(?:you know|i guess|basically)\s*([.!?])"#, with: "$1")
         return t
     }
 

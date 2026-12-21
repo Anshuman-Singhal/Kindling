@@ -23,11 +23,20 @@ public enum SmartCleanup {
     "we're having two conversations" must stay "We're having two conversations".
     """
 
+    /// Extra rule for the Thorough cleanup level.
+    public static let thoroughRule = """
+    - Also remove filler phrases that add nothing, like "yeah", "so", "like", "you know", \
+    "kind of", "sort of", "basically", "literally", "I guess" and "I feel like", when they are \
+    only filler. Keep them when they carry meaning ("what kind of car", "I like it").
+    """
+
     /// The instructions plus the user's own writing style, if they set one.
-    public static func instructions(style: String) -> String {
+    public static func instructions(style: String, thorough: Bool = false) -> String {
+        var text = instructions
+        if thorough { text += "\n" + thoroughRule }
         let s = style.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !s.isEmpty else { return instructions }
-        return instructions + "\n- Follow the user's writing style: \(s.prefix(400))"
+        if !s.isEmpty { text += "\n- Follow the user's writing style: \(s.prefix(400))" }
+        return text
     }
 
     // MARK: Edit Mode
@@ -79,8 +88,9 @@ public enum SmartCleanup {
         "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents", "o'clock", "pm", "am"]
 
     /// Whether to run the AI cleanup at all for this dictation.
-    public static func needsModel(_ transcript: String, style: String = "") -> Bool {
+    public static func needsModel(_ transcript: String, style: String = "", thorough: Bool = false) -> Bool {
         if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        if thorough && WordErrorRate.words(transcript).count >= 3 { return true }
         return WordErrorRate.words(transcript).contains { modelCues.contains($0) }
     }
 
@@ -95,7 +105,7 @@ public enum SmartCleanup {
 
     /// Small models sometimes chat, answer the text, or invent things.
     /// Accept the model's result only if it still looks like an edit of what was said.
-    public static func accept(input: String, output: String) -> Bool {
+    public static func accept(input: String, output: String, thorough: Bool = false) -> Bool {
         let out = output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !out.isEmpty else { return false }
         let lower = out.lowercased()
@@ -113,10 +123,10 @@ public enum SmartCleanup {
         let new = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) }.count
         if !outWords.isEmpty, Double(new) / Double(outWords.count) > 0.34 { return false }
         // Nothing big may go missing. Small models like to summarize long dictations.
-        guard keepsEnough(inWords: inWords, outWords: outWords, input: input) else { return false }
+        guard keepsEnough(inWords: inWords, outWords: outWords, input: input, thorough: thorough) else { return false }
         // Unless you took something back, only tidy-ups are allowed: no rewording.
         if !tookSomethingBack(inWords) {
-            return isTidyUp(inWords: inWords, outWords: outWords)
+            return isTidyUp(inWords: inWords, outWords: outWords, thorough: thorough)
         }
         return true
     }
@@ -133,8 +143,14 @@ public enum SmartCleanup {
     }
 
     /// Keeps at least 85% of your words (formatting words aside) and adds almost none.
-    static func isTidyUp(inWords: [String], outWords: [String]) -> Bool {
-        let content = inWords.filter { !TextCleaner.fillers.contains($0) && !formatWords.contains($0) }
+    /// Words Thorough may take out as filler.
+    static let fillerPhraseWords: Set<String> = ["yeah", "so", "like", "you", "know", "kind", "sort", "of",
+        "basically", "literally", "i", "guess", "feel", "just", "really", "okay", "ok", "right", "well"]
+
+    static func isTidyUp(inWords: [String], outWords: [String], thorough: Bool = false) -> Bool {
+        let content = inWords.filter {
+            !TextCleaner.fillers.contains($0) && !formatWords.contains($0) && !(thorough && fillerPhraseWords.contains($0))
+        }
         let outSet = Set(outWords)
         if !content.isEmpty {
             let kept = content.filter { outSet.contains($0) }.count
@@ -155,8 +171,8 @@ public enum SmartCleanup {
     /// If the speaker took something back, anything before the last take-back
     /// may go, but 75% of what came after it must stay. Short dictations are
     /// exempt, since formatting ("five thousand dollars" → "$5,000") can shrink them a lot.
-    static func keepsEnough(inWords: [String], outWords: [String], input: String) -> Bool {
-        let spoken = inWords.filter { !TextCleaner.fillers.contains($0) }
+    static func keepsEnough(inWords: [String], outWords: [String], input: String, thorough: Bool = false) -> Bool {
+        let spoken = inWords.filter { !TextCleaner.fillers.contains($0) && !(thorough && fillerPhraseWords.contains($0)) }
         guard spoken.count >= 12 else { return true }
         var mustKeep = spoken.count
         for i in spoken.indices {

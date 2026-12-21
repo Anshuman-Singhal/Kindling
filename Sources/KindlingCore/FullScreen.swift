@@ -16,10 +16,12 @@ public enum FullScreen {
     /// True when the front app has a normal window that covers the whole screen,
     /// menu bar included. A merely maximized window leaves the menu bar showing,
     /// so it doesn't count.
-    public static func isFullScreen(windows: [Window], frontPID: Int32, screen: CGSize) -> Bool {
+    /// `topInset` is the notch area on MacBooks with one: full-screen apps
+    /// stop below it, so the window is that much shorter than the screen.
+    public static func isFullScreen(windows: [Window], frontPID: Int32, screen: CGSize, topInset: CGFloat = 0) -> Bool {
         windows.contains { w in
             w.ownerPID == frontPID && w.layer == 0
-                && w.bounds.width >= screen.width - 1 && w.bounds.height >= screen.height - 1
+                && w.bounds.width >= screen.width - 1 && w.bounds.height >= screen.height - topInset - 1
         }
     }
 }

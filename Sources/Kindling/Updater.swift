@@ -137,7 +137,12 @@ final class Updater: ObservableObject {
         guard let bundle = Bundle(url: newApp), bundle.bundleIdentifier == "app.kindling.dictation" else {
             throw fail("The download isn't Kindling")
         }
-        try run("/usr/bin/codesign", ["--verify", "--deep", "-R=identifier \"app.kindling.dictation\"", newApp.path])
+        // If this copy is signed with the Kindling certificate, the update must be
+        // too. That stops a tampered release, not just a damaged download.
+        let pinned = "identifier \"app.kindling.dictation\" and certificate leaf = H\"\(kindlingCertificate)\""
+        let thisCopyIsPinned = (try? run("/usr/bin/codesign", ["--verify", "-R=\(pinned)", Bundle.main.bundleURL.path])) != nil
+        let requirement = thisCopyIsPinned ? pinned : "identifier \"app.kindling.dictation\""
+        try run("/usr/bin/codesign", ["--verify", "--deep", "-R=\(requirement)", newApp.path])
         return newApp
     }
 
@@ -169,6 +174,9 @@ final class Updater: ObservableObject {
         NSError(domain: "Kindling.Update", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
+
+/// SHA-1 of the Kindling Code Signing certificate that releases are signed with.
+let kindlingCertificate = "DB9EB12808FE8B31CE222D612F46FF77B90A4C3A"
 
 /// Downloads one file and reports progress as it goes.
 private final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {

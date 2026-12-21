@@ -21,6 +21,9 @@ final class PetModel: ObservableObject {
 
     /// Hooks the app fills in.
     var openRoom: () -> Void = {}
+    /// Set when the speech model couldn't be downloaded or loaded.
+    @Published var modelError: String?
+    var retryModel: () -> Void = {}
     var openSetup: () -> Void = {}
 
     private static let key = "petSettings"
