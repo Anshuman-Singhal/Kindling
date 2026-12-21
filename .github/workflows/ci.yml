@@ -32,13 +32,15 @@ jobs:
 
       - name: App launches and stays up
         run: |
+          # Skip the setup guide so this measures the app sitting idle in the menu bar.
+          defaults write app.kindling.dictation setupDone -bool true
           dist/Kindling.app/Contents/MacOS/Kindling &
           PID=$!
           sleep 5
           if ! kill -0 "$PID" 2>/dev/null; then echo "::error::Kindling quit on launch"; exit 1; fi
           echo "Kindling is running"
-          # Idle cost: after startup settles, Kindling should use almost no CPU.
-          sleep 20
+          # Idle cost: once the speech model has loaded, Kindling should use almost no CPU.
+          sleep 45
           # Second top sample = CPU use over the last 5 seconds only.
           CPU=$(top -l 2 -s 5 -pid "$PID" -stats cpu | tail -1 | tr -d ' ')
           MEM=$(ps -o rss= -p "$PID" | tr -d ' ')
@@ -48,6 +50,7 @@ jobs:
 
       - name: Screenshot the app
         run: |
+          defaults delete app.kindling.dictation setupDone || true
           dist/Kindling.app/Contents/MacOS/Kindling --demo &
           PID=$!
           sleep 8
