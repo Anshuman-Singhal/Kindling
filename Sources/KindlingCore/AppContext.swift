@@ -41,9 +41,10 @@ public enum AppContext: String, Sendable {
 
     /// Adjusts finished text for this kind of app.
     /// - Terminal: no capital first letter and no closing period, like a command.
-    /// - Chat: no closing period on a one-sentence message, like people text.
+    /// - Chat: no closing period, like people text. Periods between sentences stay,
+    ///   so a longer message (from hold or double-tap alike) reads the same way.
     /// - Code editor: no closing period on a short phrase (a name, a search, a command).
-    /// Anything longer, or with more than one sentence, is left alone.
+    /// In terminals and code editors, anything longer, or with more than one sentence, is left alone.
     public func adapt(_ text: String) -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, !t.contains("\n") else { return text }
@@ -57,7 +58,7 @@ public enum AppContext: String, Sendable {
             }
             return out
         case .chat:
-            return oneSentence ? Self.dropFinalPeriod(t) : t
+            return Self.dropFinalPeriod(t)
         case .code:
             return oneSentence && words <= 8 ? Self.dropFinalPeriod(t) : t
         case .other:
