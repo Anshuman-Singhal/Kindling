@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(updateClicked), keyEquivalent: "")
     private var liveTask: Task<Void, Never>?
     private var recordingConfirmed = false
+    /// Set when the live text heard "send it" and ended the dictation itself.
+    private var sendArmed = false
     private let liveItem = NSMenuItem(title: "Live Text in Double-Tap Mode", action: #selector(toggleLive), keyEquivalent: "")
     private var liveTextOn: Bool {
         get { UserDefaults.standard.object(forKey: "liveText") as? Bool ?? true }
@@ -222,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .finishRecording:
             stopLiveText()
             let clip = recorder.stop()
-            guard !clip.isTooShort else { pet.liveText = ""; state = .idle; return }
+            guard !clip.isTooShort else { pet.liveText = ""; pet.sendCue = .none; sendArmed = false; state = .idle; return }
             state = .transcribing
             Task {
                 do {
@@ -241,7 +243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         return
                     }
 
-                    let (raw, pressReturn) = TextCleaner.takeSendCommand(heard)
+                    let (raw, saidSend) = TextCleaner.takeSendCommand(heard)
+                    let pressReturn = saidSend || sendArmed
+                    sendArmed = false
                     var text = TextCleaner.clean(raw)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
                     if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style),
@@ -253,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         // Just "send it": send what's already typed.
                         Paster.pressReturn(after: 0.1)
                         Sounds.sent()
+                        pet.sendCue = .sent
                         pet.didPaste("")
                     } else if !text.isEmpty {
                         lastText = text
@@ -264,7 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         } else {
                             showCantType()
                         }
-                        if pressReturn { Sounds.sent() } else { Sounds.done() }
+                        if pressReturn { Sounds.sent(); pet.sendCue = .sent } else { Sounds.done() }
                         let wordsBefore = pet.settings.wordsDictated
                         let firstToday = !history.log.dictated(on: Date())
                         history.add(text, seconds: clip.duration)
@@ -281,7 +286,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     NSLog("Kindling: transcription failed: \(error)")
                     Sounds.missed()
                 }
+                if pet.sendCue == .sent {
+                    // Let the Sent badge show for a moment, then tidy away.
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                }
                 pet.liveText = ""
+                pet.sendCue = .none
+                sendArmed = false
                 state = .idle
             }
         case .cancelRecording:
@@ -336,6 +347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             m.title = "Downloading update… 45%"; m.detail = "5.2 of 11.6 MB"; m.progress = 0.45
             self.updateCard.show(below: self.menuBarAnchor())
             self.showMoment(.milestone(words: 750), seconds: nil)
+            self.pet.sendCue = .sending
 
             // A sample week, to show the stats card from the menu.
             let sample = "the quick brown fox jumps over the lazy dog "
@@ -403,6 +415,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 guard !Task.isCancelled, self.state == .listening else { continue }
                 let all = [kept, heard].filter { !$0.isEmpty }.joined(separator: " ")
+                // "send it" and a pause: show the Send badge, stop and send by itself.
+                let (rest, send) = TextCleaner.takeSendCommand(TextCleaner.clean(all))
+                if send, LiveText.endsInSilence(self.recorder.snapshot()) {
+                    self.pet.liveText = LiveText.display(rest)
+                    self.pet.sendCue = .sending
+                    self.sendArmed = true
+                    self.hotkeys.reset()
+                    self.handle(.finishRecording)
+                    return
+                }
                 self.pet.liveText = LiveText.display(TextCleaner.clean(all))
             }
         }

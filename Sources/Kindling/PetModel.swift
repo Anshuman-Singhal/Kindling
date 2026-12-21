@@ -12,6 +12,9 @@ final class PetModel: ObservableObject {
     /// Recent loudness values, newest last, for the listening bar.
     /// Words so far while dictating in double-tap mode. Empty otherwise.
     @Published var liveText = ""
+    /// "Send it" heard: shows a Send badge, then Sent once Return is pressed.
+    enum SendCue { case none, sending, sent }
+    @Published var sendCue: SendCue = .none
     @Published private(set) var levels: [Float] = Array(repeating: 0, count: 9)
     @Published private(set) var lastPaste: Date?
     private(set) var lastActivity = Date()

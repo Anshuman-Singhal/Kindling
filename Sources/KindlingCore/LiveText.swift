@@ -46,6 +46,16 @@ public enum LiveText {
         return best + frame / 2
     }
 
+    /// Whether the last moment of audio is quiet, i.e. you paused. A spoken
+    /// "send it" only counts once you've stopped talking, so "send it to Maya"
+    /// never sends halfway through.
+    public static func endsInSilence(_ samples: [Float], seconds: Double = 0.5,
+                                     sampleRate: Double = AudioClip.sampleRate) -> Bool {
+        let n = Int(seconds * sampleRate)
+        guard samples.count >= n else { return false }
+        return AudioLevel.level(of: Array(samples.suffix(n))) < 0.3
+    }
+
     /// The text to show: the newest words, cut at a word boundary, with "…" in front when cut.
     public static func display(_ text: String, maxCharacters: Int = 1500) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

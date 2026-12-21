@@ -78,6 +78,13 @@ final class HotkeyMonitor {
         feed(event.keyCode == Self.escapeKeyCode ? .escape : .otherKey)
     }
 
+    /// Back to idle, as if the keys were never pressed (used when "send it"
+    /// ends a double-tap dictation on its own).
+    func reset() {
+        machine = HotkeyMachine()
+        updateTicker()
+    }
+
     private func feed(_ event: HotkeyMachine.Event) {
         let before = machine.state
         let actions = machine.handle(event, at: ProcessInfo.processInfo.systemUptime)

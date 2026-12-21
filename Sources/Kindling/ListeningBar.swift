@@ -18,9 +18,14 @@ struct ListeningBar: View {
                 LiveTextBox(text: model.liveText, dimmed: model.state == .transcribing, accent: accent)
                     .transition(.opacity.combined(with: .offset(y: 4)))
             }
+            if model.sendCue != .none {
+                SendBadge(sent: model.sendCue == .sent, accent: accent)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
             pill
         }
         .animation(.easeOut(duration: 0.18), value: model.liveText.isEmpty)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: model.sendCue)
         .padding(.bottom, 16) // room for the shadow to fade out
         .frame(width: ListeningBar.panelSize.width, height: ListeningBar.panelSize.height, alignment: .bottom)
     }
@@ -128,6 +133,29 @@ struct LiveTextBox: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .multilineTextAlignment(.leading)
             .animation(.easeOut(duration: 0.2), value: dimmed)
+    }
+}
+
+/// Shown when you say "send it": a command, not part of your text.
+/// "Send" while Kindling finishes, then "Sent" once Return is pressed.
+struct SendBadge: View {
+    let sent: Bool
+    let accent: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: sent ? "checkmark" : "return")
+                .font(.system(size: 11, weight: .bold))
+                .contentTransition(.symbolEffect(.replace))
+            Text(sent ? "Sent" : "Send")
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 12)
+        .frame(height: 26)
+        .background(Capsule(style: .continuous).fill(accent.opacity(sent ? 0.55 : 0.35)))
+        .glass(cornerRadius: nil, accent: accent)
+        .animation(.easeOut(duration: 0.2), value: sent)
     }
 }
 
