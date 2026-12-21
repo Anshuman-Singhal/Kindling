@@ -1,53 +1,57 @@
+import AppKit
 import SwiftUI
 import KindlingCore
 
-/// The small bar at the bottom of the screen while you dictate.
-/// Bars follow your voice; dots pulse while the text is being written.
+/// The small pill at the bottom of the screen while you dictate, plus the live
+/// text box above it in double-tap mode. Both use the frosted dark glass macOS
+/// uses for its own overlays (like the volume and brightness indicators), with
+/// a hairline edge and a soft shadow, so they sit naturally over any app.
 struct ListeningBar: View {
     @ObservedObject var model: PetModel
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             if !model.liveText.isEmpty {
                 LiveTextBox(text: model.liveText, dimmed: model.state == .transcribing)
-                    .transition(.opacity)
+                    .transition(.opacity.combined(with: .offset(y: 4)))
             }
-            bar
+            pill
         }
-        .animation(.easeOut(duration: 0.15), value: model.liveText.isEmpty)
+        .animation(.easeOut(duration: 0.18), value: model.liveText.isEmpty)
         .frame(width: ListeningBar.panelSize.width, height: ListeningBar.panelSize.height, alignment: .bottom)
+        .padding(.bottom, 2)
     }
 
-    /// Room for the live text box above the bar. The empty part is see-through.
-    static let panelSize = CGSize(width: 480, height: 170)
+    /// Room for the live text box above the pill. The empty part is see-through.
+    static let panelSize = CGSize(width: 480, height: 176)
 
-    private var bar: some View {
-        let ramp = EmberColors.ramp(model.settings.palette)
-        let inner = Color(hex: ramp.c), outer = Color(hex: ramp.b)
-        return HStack(spacing: 3) {
+    private var pill: some View {
+        ZStack {
             if model.state == .transcribing {
-                TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
+                TimelineView(.animation(minimumInterval: 1.0 / 24)) { ctx in
                     let t = ctx.date.timeIntervalSinceReferenceDate
                     HStack(spacing: 5) {
                         ForEach(0..<3, id: \.self) { i in
-                            Circle().fill(inner)
-                                .frame(width: 5, height: 5)
-                                .opacity(0.35 + 0.65 * (0.5 + 0.5 * sin(t * 6 - Double(i) * 0.8)))
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: 4.5, height: 4.5)
+                                .opacity(0.3 + 0.6 * (0.5 + 0.5 * sin(t * 5.5 - Double(i) * 0.9)))
                         }
                     }
                 }
             } else {
-                ForEach(Array(model.levels.enumerated()), id: \.offset) { _, level in
-                    Capsule().fill(LinearGradient(colors: [inner, outer], startPoint: .bottom, endPoint: .top))
-                        .frame(width: 3, height: 4 + CGFloat(level) * 14)
+                HStack(spacing: 3) {
+                    ForEach(Array(model.levels.enumerated()), id: \.offset) { _, level in
+                        Capsule()
+                            .fill(Color.white.opacity(0.92))
+                            .frame(width: 2.5, height: 3 + CGFloat(level) * 14)
+                    }
                 }
+                .animation(.easeOut(duration: 0.09), value: model.levels)
             }
         }
-        .frame(width: 84, height: 26)
-        .background(Capsule().fill(Color.black.opacity(0.78)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-        .animation(.easeOut(duration: 0.08), value: model.levels)
-        .frame(width: 100, height: 40)
+        .frame(width: 88, height: 30)
+        .glass(Capsule(style: .continuous))
     }
 }
 
@@ -58,9 +62,9 @@ struct LiveTextBox: View {
     let text: String
     let dimmed: Bool
 
-    private static let width: CGFloat = 400
-    private static let maxHeight: CGFloat = 104
-    private static let padding = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+    private static let width: CGFloat = 380
+    private static let maxHeight: CGFloat = 112
+    private static let padding = EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -77,11 +81,11 @@ struct LiveTextBox: View {
                 }
                 .onAppear { reader.scrollTo("end", anchor: .bottom) }
                 .onChange(of: text) { _ in
-                    withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo("end", anchor: .bottom) }
+                    withAnimation(.easeOut(duration: 0.22)) { reader.scrollTo("end", anchor: .bottom) }
                 }
                 .mask(
                     VStack(spacing: 0) {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
                         Color.black
                     }
                 )
@@ -90,16 +94,56 @@ struct LiveTextBox: View {
         }
         .frame(width: Self.width)
         .frame(maxHeight: Self.maxHeight)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.8)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var words: some View {
         Text(text)
-            .font(.system(size: 13, weight: .medium, design: .rounded))
-            .lineSpacing(2)
-            .foregroundStyle(.white.opacity(dimmed ? 0.6 : 0.95))
+            .font(.system(size: 13.5, weight: .regular))
+            .lineSpacing(3)
+            .foregroundStyle(Color.white.opacity(dimmed ? 0.55 : 0.92))
             .frame(maxWidth: .infinity, alignment: .leading)
             .multilineTextAlignment(.leading)
+            .animation(.easeOut(duration: 0.2), value: dimmed)
     }
+}
+
+// MARK: - Glass
+
+private struct Glass<S: InsettableShape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                ZStack {
+                    // Soft shadow under the glass.
+                    shape.fill(Color.black.opacity(0.35)).blur(radius: 9).offset(y: 4)
+                    HUDMaterial().clipShape(shape)
+                    // A faint lift at the top edge, like macOS overlays have.
+                    shape.fill(LinearGradient(colors: [Color.white.opacity(0.06), .clear],
+                                              startPoint: .top, endPoint: .center))
+                }
+            )
+            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+extension View {
+    func glass<S: InsettableShape>(_ shape: S) -> some View { modifier(Glass(shape: shape)) }
+}
+
+/// The system's dark frosted HUD material, blurring whatever is behind the window.
+private struct HUDMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.appearance = NSAppearance(named: .darkAqua)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }

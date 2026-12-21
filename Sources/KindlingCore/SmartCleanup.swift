@@ -19,6 +19,8 @@ public enum SmartCleanup {
     percentages with digits and symbols ("five thousand dollars" → "$5,000", "three thirty pm" → "3:30 PM").
     - Keep the user's own words, tone and meaning. Do not add, answer, summarize or reply.
     - Keep every sentence the user did not take back. Never shorten, merge or drop sentences.
+    - Change as little as possible. Never rephrase, reorder or swap words for synonyms: \
+    "we're having two conversations" must stay "We're having two conversations".
     """
 
     /// The instructions plus the user's own writing style, if they set one.
@@ -70,6 +72,27 @@ public enum SmartCleanup {
         "Dictated text:\n\(transcript)"
     }
 
+    /// Words that mean the AI pass has real work to do. Without any of them, the
+    /// rules alone tidy the text, so your wording is never touched (and it's faster).
+    static let modelCues: Set<String> = ["actually", "wait", "scratch", "mean", "make", "change", "never", "nevermind",
+        "first", "firstly", "second", "secondly", "third", "bullet",
+        "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents", "o'clock", "pm", "am"]
+
+    /// Whether to run the AI cleanup at all for this dictation.
+    public static func needsModel(_ transcript: String, style: String = "") -> Bool {
+        if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        return WordErrorRate.words(transcript).contains { modelCues.contains($0) }
+    }
+
+    /// Words the model may legitimately drop or turn into digits and list numbers.
+    static let formatWords: Set<String> = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+        "hundred", "thousand", "million", "billion", "dollar", "dollars", "bucks", "percent", "cents",
+        "point", "and", "o'clock", "am", "pm", "a", "p", "m",
+        "first", "firstly", "second", "secondly", "third", "thirdly", "fourth", "fifth", "next", "finally",
+        "number", "bullet", "like", "so", "yeah", "basically", "literally"]
+
     /// Small models sometimes chat, answer the text, or invent things.
     /// Accept the model's result only if it still looks like an edit of what was said.
     public static func accept(input: String, output: String) -> Bool {
@@ -90,7 +113,36 @@ public enum SmartCleanup {
         let new = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) }.count
         if !outWords.isEmpty, Double(new) / Double(outWords.count) > 0.34 { return false }
         // Nothing big may go missing. Small models like to summarize long dictations.
-        return keepsEnough(inWords: inWords, outWords: outWords, input: input)
+        guard keepsEnough(inWords: inWords, outWords: outWords, input: input) else { return false }
+        // Unless you took something back, only tidy-ups are allowed: no rewording.
+        if !tookSomethingBack(inWords) {
+            return isTidyUp(inWords: inWords, outWords: outWords)
+        }
+        return true
+    }
+
+    static func tookSomethingBack(_ words: [String]) -> Bool {
+        let spoken = words.filter { !TextCleaner.fillers.contains($0) }
+        for i in spoken.indices {
+            for cue in correctionCues {
+                let parts = cue.split(separator: " ").map(String.init)
+                if i + parts.count <= spoken.count, Array(spoken[i..<(i + parts.count)]) == parts { return true }
+            }
+        }
+        return false
+    }
+
+    /// Keeps at least 85% of your words (formatting words aside) and adds almost none.
+    static func isTidyUp(inWords: [String], outWords: [String]) -> Bool {
+        let content = inWords.filter { !TextCleaner.fillers.contains($0) && !formatWords.contains($0) }
+        let outSet = Set(outWords)
+        if !content.isEmpty {
+            let kept = content.filter { outSet.contains($0) }.count
+            if Double(kept) / Double(content.count) < 0.85 { return false }
+        }
+        let said = Set(inWords)
+        let added = outWords.filter { !said.contains($0) && !$0.contains(where: \.isNumber) && !formatWords.contains($0) }.count
+        return outWords.isEmpty || Double(added) / Double(outWords.count) <= 0.12
     }
 
     /// Phrases that mean the speaker took something back, so a bigger cut is expected.

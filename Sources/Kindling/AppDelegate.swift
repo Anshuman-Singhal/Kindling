@@ -227,7 +227,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let (raw, pressReturn) = TextCleaner.takeSendCommand(heard)
                     var text = TextCleaner.clean(raw)
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
-                    if smartCleanupOn, !raw.isEmpty, let smart = await AppleCleaner.clean(raw, style: style) {
+                    if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style),
+                       let smart = await AppleCleaner.clean(raw, style: style) {
                         text = smart
                     }
                     text = words.apply(to: text)

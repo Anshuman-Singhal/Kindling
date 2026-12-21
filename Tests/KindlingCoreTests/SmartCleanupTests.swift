@@ -36,6 +36,21 @@ final class SmartCleanupTests: XCTestCase {
         XCTAssertTrue(SmartCleanup.accept(input: said, output: said))
     }
 
+    func testRejectsRewording() {
+        XCTAssertFalse(SmartCleanup.accept(input: "we're having two different conversations right now",
+                                           output: "Two different conversations are happening right now."))
+        XCTAssertTrue(SmartCleanup.accept(input: "we're having two different conversations right now",
+                                          output: "We're having two different conversations right now."))
+    }
+
+    func testModelOnlyRunsWhenThereIsSomethingToDo() {
+        XCTAssertFalse(SmartCleanup.needsModel("we're having two different conversations right now"))
+        XCTAssertTrue(SmartCleanup.needsModel("meet Monday, actually no, Tuesday"))
+        XCTAssertTrue(SmartCleanup.needsModel("it costs five thousand dollars"))
+        XCTAssertTrue(SmartCleanup.needsModel("first the eggs, second the flour"))
+        XCTAssertTrue(SmartCleanup.needsModel("hello there", style: "casual"))
+    }
+
     func testShortDictationsCanShrinkWithFormatting() {
         XCTAssertTrue(SmartCleanup.accept(input: "it costs five thousand dollars", output: "It costs $5,000."))
     }
