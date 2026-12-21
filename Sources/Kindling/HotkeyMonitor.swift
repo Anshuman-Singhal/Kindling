@@ -49,7 +49,18 @@ final class HotkeyMonitor {
         let keys = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.keyDown(event) }
         }
-        monitors = [flags, keys].compactMap { $0 }
+        // Global monitors only see keys pressed in other apps. These local ones
+        // catch the hotkey while a Kindling window is in front too (like the
+        // setup guide's practice boxes, or the Stats window).
+        let localFlags = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            MainActor.assumeIsolated { self?.flagsChanged(event) }
+            return event
+        }
+        let localKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.keyDown(event) }
+            return event
+        }
+        monitors = [flags, keys, localFlags, localKeys].compactMap { $0 }
     }
 
     func stop() {

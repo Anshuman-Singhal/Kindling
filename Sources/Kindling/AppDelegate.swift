@@ -380,7 +380,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let date = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
                 self.history.add(String(repeating: sample, count: repeats), seconds: Double(repeats) * 3.2, date: date)
             }
-            self.setupWindow?.orderOut(nil)
+            // Show the setup guide's last step on the left, Stats on the right.
+            self.setup.step = 5
+            if let screen = NSScreen.main?.visibleFrame {
+                self.setupWindow?.setFrameTopLeftPoint(NSPoint(x: screen.minX + 20, y: screen.maxY - 10))
+            }
             self.openStats()
             if let screen = NSScreen.main?.visibleFrame {
                 self.statsWindow?.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 660, y: screen.maxY - 10))

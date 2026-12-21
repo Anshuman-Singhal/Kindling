@@ -3,7 +3,7 @@ public enum AppInfo {
     public static let name = "Kindling"
     /// The flame that lives in the menu bar. Your words are its kindling.
     public static let petName = "Ember"
-    public static let version = "1.1.5"
+    public static let version = "1.1.6"
 }
 
 /// What Ember is doing right now. The menu bar icon and the pet react to this.
