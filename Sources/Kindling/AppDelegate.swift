@@ -605,6 +605,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.setupDone = true
                 self?.setupWindow?.close()
             })
+            // Setup sends you to System Settings for permissions. Keep the guide
+            // floating above it, so it doesn't vanish behind Settings at each step.
+            setupWindow?.level = .floating
+            setupWindow?.hidesOnDeactivate = false
+            setupWindow?.collectionBehavior.insert(.moveToActiveSpace)
         }
         present(setupWindow)
     }
@@ -660,6 +665,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 timer.invalidate()
                 self?.hotkeys.start()
                 self?.render()
+                // Bring the guide back in front once Settings has done its part.
+                if let window = self?.setupWindow, window.isVisible { self?.present(window) }
             }
         }
     }
