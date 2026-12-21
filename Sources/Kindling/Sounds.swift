@@ -19,6 +19,7 @@ enum Sounds {
     private static let sentSound = make("Blow", 0.22)
     private static let cancelSound = make("Bottle", 0.18)
     private static let missSound = make("Funk", 0.14)
+    private static let progressSound = make("Glass", 0.12)
 
     private static func play(_ sound: NSSound?) {
         guard isOn else { return }
@@ -36,4 +37,6 @@ enum Sounds {
     static func cancelled() { play(cancelSound) }
     /// Nothing usable was heard, or writing it failed.
     static func missed() { play(missSound) }
+    /// Ember's progress card appeared.
+    static func progress() { play(progressSound) }
 }
