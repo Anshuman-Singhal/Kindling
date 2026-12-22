@@ -177,17 +177,22 @@ public enum TextCleaner {
         while let match = regex.firstMatch(in: t, range: NSRange(searchFrom..., in: t)),
               let range = Range(match.range, in: t) {
             let before = t[..<range.lowerBound]
-            let trimmed = before.trimmingCharacters(in: .whitespaces)
+            // Last character before the phrase, spaces aside.
+            var end = before.endIndex
+            while end > before.startIndex, " \t".contains(before[before.index(before: end)]) {
+                end = before.index(before: end)
+            }
+            let last: Character? = end > before.startIndex ? before[before.index(before: end)] : nil
             // Mid-sentence: part of what you're saying, not a command.
-            if let last = trimmed.last, !".!?,;:\n".contains(last) {
+            if let last, !".!?,;:\n".contains(last) {
                 searchFrom = range.upperBound
                 continue
             }
             // Back up to the end of the previous sentence.
+            let bodyEnd = last.map { ".!?,".contains($0) } == true ? before.index(before: end) : end
             var cut = before.startIndex
-            let body = trimmed.last.map { ".!?,".contains($0) } == true ? String(trimmed.dropLast()) : trimmed
-            if let boundary = body.lastIndex(where: { ".!?\n".contains($0) }) {
-                cut = before.index(before.startIndex, offsetBy: body.distance(from: body.startIndex, to: boundary) + 1)
+            if let boundary = before[..<bodyEnd].lastIndex(where: { ".!?\n".contains($0) }) {
+                cut = before.index(after: boundary)
             }
             let kept = String(t[..<cut])
             t = kept + " " + String(t[range.upperBound...])
