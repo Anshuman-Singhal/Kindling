@@ -93,34 +93,69 @@ public enum TextCleaner {
         return t
     }
 
+    static let wordPattern = #"[\p{L}\p{N}'’]+"#
+
     /// "X, or Y actually," means Y replaces X. Y is up to five words; X is the same
     /// number of words right before the comma, or starts at the nearest earlier copy
     /// of Y's first word ("the login page, or the signup page actually" → "the signup page").
     /// Stays inside one sentence.
     static func applyInlineSwaps(_ text: String) -> String {
-        let word = #"[\p{L}\p{N}'’]+"#
-        guard let swap = try? NSRegularExpression(pattern: #",\s+or\s+((?:"# + word + #"\s+){0,4}?"# + word + #")\s+actually\b,?"#,
-                                                  options: [.caseInsensitive]),
-              let wordPattern = try? NSRegularExpression(pattern: word) else { return text }
+        let word = wordPattern
+        return swap(text, pattern: #",\s+or\s+((?:"# + word + #"\s+){0,4}?"# + word + #")\s+actually\b,?"#)
+    }
+
+    /// A quick take-back between commas swaps just the words before it, the way you
+    /// meant it: "Let's meet Monday, scratch that, Tuesday" → "Let's meet Tuesday",
+    /// "the launch is Monday, actually scratch that, the launch is Tuesday" → "the launch is Tuesday".
+    /// The new words run to the end of the sentence. If it's unclear what they replace,
+    /// it's left for `applyUndo`, which drops the sentence.
+    static func applyInlineTakeBacks(_ text: String) -> String {
+        let word = wordPattern
+        return swap(text, pattern: #",\s+(?:(?:actually|wait|no),?\s+)*(?:scratch that|delete that|strike that),\s+((?:"#
+                    + word + #"\s+){0,4}?"# + word + #")(?=\s*(?:[.!?\n]|$))"#,
+                    twoWordAnchor: true, maxCountFallback: 2)
+    }
+
+    /// Replaces each match with its first group, starting the cut where the old words began.
+    /// The old words start at the nearest earlier copy of the new words' first two words
+    /// (if `twoWordAnchor`), else of the first word among the last six, else the same
+    /// number of words back (only for up to `maxCountFallback` new words).
+    static func swap(_ text: String, pattern: String, twoWordAnchor: Bool = false, maxCountFallback: Int = 5) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let wordRegex = try? NSRegularExpression(pattern: wordPattern) else { return text }
         var t = text as NSString
-        while let m = swap.firstMatch(in: t as String, range: NSRange(location: 0, length: t.length)) {
+        var from = 0
+        while let m = regex.firstMatch(in: t as String, range: NSRange(location: from, length: t.length - from)) {
             let replacement = t.substring(with: m.range(at: 1))
             let newWords = replacement.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
             let before = t.substring(to: m.range.location) as NSString
-            let stop = before.rangeOfCharacter(from: CharacterSet(charactersIn: ".!?"), options: .backwards)
+            let stop = before.rangeOfCharacter(from: CharacterSet(charactersIn: ".!?\n"), options: .backwards)
             let sentenceStart = stop.location == NSNotFound ? 0 : stop.location + 1
-            let found = wordPattern.matches(in: t as String,
-                                            range: NSRange(location: sentenceStart, length: m.range.location - sentenceStart))
+            let found = wordRegex.matches(in: t as String,
+                                          range: NSRange(location: sentenceStart, length: m.range.location - sentenceStart))
+            let lower = found.map { t.substring(with: $0.range).lowercased() }
             var cut: Int?
-            if let first = newWords.first,
-               let hit = found.suffix(6).last(where: { t.substring(with: $0.range).lowercased() == first }) {
-                cut = hit.range.location
-            } else if !newWords.isEmpty, found.count >= newWords.count {
+            if twoWordAnchor, newWords.count >= 2 {
+                for i in stride(from: lower.count - 2, through: 0, by: -1)
+                where lower[i] == newWords[0] && lower[i + 1] == newWords[1] {
+                    cut = found[i].range.location
+                    break
+                }
+            }
+            if cut == nil, let first = newWords.first,
+               let i = lower.indices.suffix(6).last(where: { lower[$0] == first }) {
+                cut = found[i].range.location
+            }
+            if cut == nil, !newWords.isEmpty, newWords.count <= maxCountFallback, found.count >= newWords.count {
                 cut = found[found.count - newWords.count].range.location
             }
-            guard let cutAt = cut else { break }
+            guard let cutAt = cut else {
+                from = NSMaxRange(m.range)
+                continue
+            }
             t = t.replacingCharacters(in: NSRange(location: cutAt, length: NSMaxRange(m.range) - cutAt),
                                       with: replacement) as NSString
+            from = cutAt + (replacement as NSString).length
         }
         return t as String
     }
@@ -177,7 +212,7 @@ public enum TextCleaner {
     /// Said fluently inside a sentence ("I told it to delete that last sentence, and…")
     /// it's just words, and stays.
     static func applyUndo(_ text: String) -> String {
-        var t = text
+        var t = applyInlineTakeBacks(text)
         let pattern = "(?i)\\b(actually,?\\s+|wait,?\\s+|no,?\\s+)*(" + undoPhrases.joined(separator: "|")
             + ")\\b(?=[ \\t]*(?:[.,!?;:\\n]|$))[.,!?]?\\s*"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return t }

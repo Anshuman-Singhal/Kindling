@@ -104,6 +104,30 @@ final class TextCleanerTests: XCTestCase {
         XCTAssertEqual(TextCleaner.clean(three, thorough: true), "Let's go with a podcast.")
     }
 
+    /// A quick take-back between commas swaps just the words before it; it never drops
+    /// the whole sentence. Same in the box (Light rules), Thorough rules and the model's input.
+    func testInlineTakeBackSwapsJustTheWords() {
+        let cases = [
+            ("Let's meet Monday, scratch that, Tuesday.", "Let's meet Tuesday."),
+            ("let's meet Monday, actually scratch that, Tuesday", "Let's meet Tuesday"),
+            ("Let's meet Monday, scratch that, let's meet Tuesday.", "Let's meet Tuesday."),
+            ("Tell the team the launch is on Monday, scratch that, the launch is Tuesday.",
+             "Tell the team the launch is Tuesday."),
+            ("I'll bring chips, delete that, cookies. See you there.", "I'll bring cookies. See you there."),
+        ]
+        for (said, expected) in cases {
+            XCTAssertEqual(TextCleaner.clean(said), expected)
+            XCTAssertEqual(TextCleaner.clean(said, thorough: true), expected)
+            XCTAssertEqual(TextCleaner.applyTakeBacks(said), expected)
+        }
+    }
+
+    /// When it's unclear what the new words replace, the sentence before is dropped as before.
+    func testInlineTakeBackFallsBackToTheSentence() {
+        check("Let's meet Monday, scratch that, how about we just skip the meeting entirely this week.",
+              "How about we just skip the meeting entirely this week.")
+    }
+
     func testUndoAtTheStartJustDisappears() {
         check("Scratch that. Hello there.", "Hello there.")
     }
