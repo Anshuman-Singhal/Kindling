@@ -38,8 +38,12 @@ public enum AppleCleaner {
     /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
     public static func clean(_ transcript: String, style: String = "", context: AppContext = .other,
                              thorough: Bool = false) async -> String? {
+        // Take-backs are applied by rules first, exactly as the live text box shows them;
+        // the model only tidies what's left.
+        let kept = TextCleaner.applyTakeBacks(transcript)
+        guard !kept.isEmpty else { return nil }
         // Thorough: plain fixes first, then the model with worked examples (best in the cleanup check).
-        guard let result = await run(transcript, style: style, context: context, thorough: thorough,
+        guard let result = await run(kept, style: style, context: context, thorough: thorough,
                                      strategy: thorough ? .fixesThenExamples : .whole),
               result.accepted else { return nil }
         return result.output
