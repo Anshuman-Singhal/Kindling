@@ -12,7 +12,10 @@ public enum TextCleaner {
     /// Words that are fine to say twice in a row.
     static let okToRepeat: Set<String> = ["had", "that", "is", "very", "really", "so", "no", "bye", "ha"]
 
-    static let undoPhrases = ["scratch that", "delete that last part", "delete that", "strike that"]
+    /// Longer phrases first, so "delete that last part" is taken whole.
+    static let undoPhrases = ["scratch that last sentence", "delete that last sentence", "delete the last sentence",
+                              "scratch that last part", "delete that last part",
+                              "scratch that", "delete that", "strike that"]
 
     /// Spoken endings that mean "paste, then press Return".
     static let sendPhrases = ["send it", "send that", "press enter", "hit enter", "press return", "hit return"]
@@ -160,22 +163,35 @@ public enum TextCleaner {
     }
 
     /// "Send it Monday. Actually scratch that, send it Tuesday." → "Send it Tuesday."
-    /// Drops the sentence or clause right before the phrase, and the phrase itself.
+    /// Drops the sentence right before the phrase, and the phrase itself.
+    /// Only a command said on its own counts: at the start, or after a pause the
+    /// transcript marks with . ! ? or a comma, and followed by one too (or the end).
+    /// Said fluently inside a sentence ("I told it to delete that last sentence, and…")
+    /// it's just words, and stays.
     static func applyUndo(_ text: String) -> String {
         var t = text
-        let pattern = "(?i)\\b(actually,?\\s+|wait,?\\s+|no,?\\s+)*(" + undoPhrases.joined(separator: "|") + ")\\b[.,!]?\\s*"
+        let pattern = "(?i)\\b(actually,?\\s+|wait,?\\s+|no,?\\s+)*(" + undoPhrases.joined(separator: "|")
+            + ")\\b(?=[ \\t]*(?:[.,!?;:\\n]|$))[.,!?]?\\s*"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return t }
-        while let match = regex.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
+        var searchFrom = t.startIndex
+        while let match = regex.firstMatch(in: t, range: NSRange(searchFrom..., in: t)),
               let range = Range(match.range, in: t) {
             let before = t[..<range.lowerBound]
-            // Back up to the end of the previous sentence (or a comma inside a long one).
-            var cut = before.startIndex
             let trimmed = before.trimmingCharacters(in: .whitespaces)
+            // Mid-sentence: part of what you're saying, not a command.
+            if let last = trimmed.last, !".!?,;:\n".contains(last) {
+                searchFrom = range.upperBound
+                continue
+            }
+            // Back up to the end of the previous sentence.
+            var cut = before.startIndex
             let body = trimmed.last.map { ".!?,".contains($0) } == true ? String(trimmed.dropLast()) : trimmed
             if let boundary = body.lastIndex(where: { ".!?\n".contains($0) }) {
                 cut = before.index(before.startIndex, offsetBy: body.distance(from: body.startIndex, to: boundary) + 1)
             }
-            t = String(t[..<cut]) + " " + String(t[range.upperBound...])
+            let kept = String(t[..<cut])
+            t = kept + " " + String(t[range.upperBound...])
+            searchFrom = t.index(t.startIndex, offsetBy: kept.count)
         }
         return t
     }

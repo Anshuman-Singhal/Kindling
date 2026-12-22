@@ -32,6 +32,32 @@ final class TextCleanerTests: XCTestCase {
     func testDeleteThatLastPart() {
         check("Thanks for the notes. I loved the intro. Wait, delete that last part. See you soon.",
               "Thanks for the notes. See you soon.")
+        check("Call me at six. Scratch that last part. Call me at seven.", "Call me at seven.")
+        // Said fluently inside a sentence, it's just words.
+        check("I asked it to delete that last part and it worked.", "I asked it to delete that last part and it worked.")
+    }
+
+    func testDeleteThatLastSentence() {
+        check("I'll be there at five. Delete that last sentence. See you soon.", "See you soon.")
+        check("Lunch is on me. The menu looks great. Scratch that last sentence, see you at noon.",
+              "Lunch is on me. See you at noon.")
+        check("Bring the charger. Delete the last sentence.", "")
+    }
+
+    /// Said fluently inside a sentence, a take-back phrase is just words. (The
+    /// double-tap preview used to cut this back to "Last sentence, and it had some problems.")
+    func testTakeBackInsideASentenceStays() {
+        check("So I was using double-tap mode and told it in double-tap mode to delete that last sentence, and it had some problems.",
+              "So I was using double-tap mode and told it in double-tap mode to delete that last sentence, and it had some problems.")
+        check("Can you delete that file before Friday?", "Can you delete that file before Friday?")
+        check("I asked her to scratch that idea. It was a good call.", "I asked her to scratch that idea. It was a good call.")
+        check("Please strike that from the record.", "Please strike that from the record.")
+    }
+
+    /// A real take-back later in the same dictation still works after a fluent one.
+    func testFluentThenRealTakeBack() {
+        check("Tell Sam to delete that draft. Meet at noon. Scratch that. Meet at one.",
+              "Tell Sam to delete that draft. Meet at one.")
     }
 
     func testUndoAtTheStartJustDisappears() {
