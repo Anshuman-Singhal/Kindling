@@ -61,7 +61,10 @@ public enum TextCleaner {
         text = applyLineBreaks(text)
         text = removeFillers(text)
         text = applySlashes(text)
-        if thorough { text = removeFillerPhrases(text) }
+        if thorough {
+            text = thoroughFixes(text)
+            text = removeFillerPhrases(text)
+        }
         text = applyUndo(text)
         text = collapseStutters(text)
         text = tidy(text)
@@ -75,6 +78,48 @@ public enum TextCleaner {
         t = replace(t, #",?\s*\bnew paragraph\b[,.]?\s*"#, with: "\n\n")
         t = replace(t, #",?\s*\bnew line\b[,.]?\s*"#, with: "\n")
         return t
+    }
+
+    /// Thorough's plain fixes, used before the AI model and without it. Apple's small
+    /// model can't untangle these reliably, so rules do: "decided, or proposed actually,"
+    /// → "proposed", "where just where are we" → "where are we", "And so I did" → "I did".
+    public static func thoroughFixes(_ text: String) -> String {
+        var t = applyInlineSwaps(text)
+        t = replace(t, #"\b([\p{L}']+)\s+(?:just|like)\s+\1\b"#, with: "$1")
+        t = replace(t, #"(^|[.!?]\s+)and so\s+(?!on\b)"#, with: "$1")
+        return t
+    }
+
+    /// "X, or Y actually," means Y replaces X. Y is up to five words; X is the same
+    /// number of words right before the comma, or starts at the nearest earlier copy
+    /// of Y's first word ("the login page, or the signup page actually" → "the signup page").
+    /// Stays inside one sentence.
+    static func applyInlineSwaps(_ text: String) -> String {
+        let word = #"[\p{L}\p{N}'’]+"#
+        guard let swap = try? NSRegularExpression(pattern: #",\s+or\s+((?:"# + word + #"\s+){0,4}?"# + word + #")\s+actually\b,?"#,
+                                                  options: [.caseInsensitive]),
+              let wordPattern = try? NSRegularExpression(pattern: word) else { return text }
+        var t = text as NSString
+        while let m = swap.firstMatch(in: t as String, range: NSRange(location: 0, length: t.length)) {
+            let replacement = t.substring(with: m.range(at: 1))
+            let newWords = replacement.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+            let before = t.substring(to: m.range.location) as NSString
+            let stop = before.rangeOfCharacter(from: CharacterSet(charactersIn: ".!?"), options: .backwards)
+            let sentenceStart = stop.location == NSNotFound ? 0 : stop.location + 1
+            let found = wordPattern.matches(in: t as String,
+                                            range: NSRange(location: sentenceStart, length: m.range.location - sentenceStart))
+            var cut: Int?
+            if let first = newWords.first,
+               let hit = found.suffix(6).last(where: { t.substring(with: $0.range).lowercased() == first }) {
+                cut = hit.range.location
+            } else if !newWords.isEmpty, found.count >= newWords.count {
+                cut = found[found.count - newWords.count].range.location
+            }
+            guard let cutAt = cut else { break }
+            t = t.replacingCharacters(in: NSRange(location: cutAt, length: NSMaxRange(m.range) - cutAt),
+                                      with: replacement) as NSString
+        }
+        return t as String
     }
 
     /// Thorough cleanup, without the AI model: only the safe cases, where the

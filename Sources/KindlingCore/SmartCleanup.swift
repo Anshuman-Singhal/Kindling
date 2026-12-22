@@ -2,7 +2,7 @@ import Foundation
 
 /// Shared pieces for AI cleanup, whichever model runs it.
 public enum SmartCleanup {
-    /// What the model is told at the Light level (the default). Kept short:
+    /// What the model is told at the Light level. Kept short:
     /// long prompts make small models worse.
     public static let instructions = baseRules + "\n" + lightRule
 
@@ -14,6 +14,9 @@ public enum SmartCleanup {
     - Follow spoken self-corrections: when the user takes something back with phrases like \
     "scratch that", "delete that last part", "no, I mean", "make that Tuesday", \
     "actually, no" or "wait, no", apply the change and remove the correction words.
+    - Follow quick in-line corrections too: when the user says a word or phrase and right away \
+    replaces it, keep only the replacement. "agreed, or decided actually, to wait" becomes "decided to wait", \
+    "Tuesday, sorry, Wednesday" becomes "Wednesday", "the red one, I mean the blue one" becomes "the blue one".
     - When "actually" or "wait" is just part of a normal sentence ("I actually liked it", \
     "I can't wait to see you"), keep it and keep the sentence.
     - Remove filler words (um, uh, like, you know) and repeated words.
@@ -49,6 +52,9 @@ public enum SmartCleanup {
     false starts, tangled phrasing and broken grammar. For example "work with me through this by \
     starting by explaining everything" becomes "work through this with me, starting by explaining \
     everything", and "we was going" becomes "we were going".
+    - Cut false starts and restarts down to the words the user finished with: "I looked at to what the \
+    docs say" becomes "I looked at what the docs say", "when just when is it due" becomes "when is it due", \
+    and a chain like "we met and talked and so we agreed" becomes "We met, talked and agreed".
     - Keep the user's own words, tone and order wherever they already work. Don't make it more \
     formal, don't swap words for synonyms, and keep every idea and sentence.
     """
@@ -101,6 +107,72 @@ public enum SmartCleanup {
 
     public static func prompt(for transcript: String) -> String {
         "Dictated text:\n\(transcript)"
+    }
+
+    // MARK: Worked examples and shorter pieces (Thorough)
+
+    /// Small models follow a shown edit much better than a rule. These use other
+    /// words than `CleanupSamples`, so the check isn't the model copying them.
+    static let examples: [(said: String, final: String)] = [
+        ("I talked to the vendor and went over the plan and agreed, or decided actually, to push the launch. And so then I looked at to what the docs say.",
+         "I talked to the vendor, went over the plan, and decided to push the launch. Then I looked at what the docs say."),
+        ("let's do lunch Friday, actually make it Thursday",
+         "Let's do lunch Thursday."),
+        ("when just when is the report due? Is there anything I really need to fix first",
+         "When is the report due? Is there anything I need to fix first?"),
+    ]
+
+    /// The dictation, after a few worked examples.
+    public static func examplePrompt(for transcript: String) -> String {
+        var text = "Examples of dictated text and the final text:\n"
+        for example in examples {
+            text += "\nDictated: \(example.said)\nFinal: \(example.final)\n"
+        }
+        return text + "\nNow the real one. Edit it the same way.\nDictated: \(transcript)\nFinal:"
+    }
+
+    /// Sentences, split after . ! or ? followed by a space.
+    public static func sentences(_ text: String) -> [String] {
+        var out: [String] = []
+        var current = ""
+        let chars = Array(text)
+        for (i, c) in chars.enumerated() {
+            current.append(c)
+            if ".!?".contains(c), i + 1 < chars.count, chars[i + 1].isWhitespace {
+                let s = current.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !s.isEmpty { out.append(s) }
+                current = ""
+            }
+        }
+        let rest = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !rest.isEmpty { out.append(rest) }
+        return out
+    }
+
+    /// Words that open a sentence taking back the one before it, so the two stay together.
+    static let takeBackStarts = ["actually", "wait", "scratch", "no", "never", "nevermind", "i mean", "make it", "make that", "delete", "strike"]
+
+    /// Whole sentences grouped into pieces of about `maxWords`. A long dictation is
+    /// cleaned piece by piece, because the model tends to hand a long one back unchanged.
+    /// A sentence that takes back the one before it always stays in the same piece.
+    public static func chunks(_ text: String, maxWords: Int = 30) -> [String] {
+        var out: [String] = []
+        var current: [String] = []
+        var count = 0
+        for sentence in sentences(text) {
+            let words = WordErrorRate.words(sentence)
+            let opening = words.prefix(2).joined(separator: " ")
+            let takesBack = takeBackStarts.contains { opening == $0 || opening.hasPrefix($0 + " ") }
+            if !current.isEmpty, count + words.count > maxWords, !takesBack {
+                out.append(current.joined(separator: " "))
+                current = []
+                count = 0
+            }
+            current.append(sentence)
+            count += words.count
+        }
+        if !current.isEmpty { out.append(current.joined(separator: " ")) }
+        return out
     }
 
     /// Words that mean the AI pass has real work to do. Without any of them, the
@@ -236,7 +308,7 @@ public enum SmartCleanup {
     /// Strips quotes or a label the model may wrap its answer in.
     public static func unwrap(_ output: String) -> String {
         var t = output.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["Final text:", "Text:", "Cleaned text:"] where t.hasPrefix(prefix) {
+        for prefix in ["Final text:", "Final:", "Text:", "Cleaned text:"] where t.hasPrefix(prefix) {
             t = String(t.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
         }
         if t.count >= 2, let f = t.first, let l = t.last, (f == "\"" && l == "\"") || (f == "“" && l == "”") {

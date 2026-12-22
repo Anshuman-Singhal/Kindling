@@ -5,7 +5,7 @@ import KindlingCore
 struct WordsView: View {
     @AppStorage("wordList") private var text = "# One per line. Examples:\n# Anshuman\n# cooper net -> Kubernetes\n"
     @AppStorage("writingStyle") private var style = ""
-    @AppStorage("cleanupLevel") private var cleanupLevel = "light"
+    @AppStorage(CleanupLevel.key) private var cleanupLevel = CleanupLevel.newInstallDefault
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -30,7 +30,7 @@ struct WordsView: View {
                 .frame(width: 180)
             }
             Text(cleanupLevel == "thorough"
-                 ? "Also trims filler phrases like “yeah”, “you know”, “kind of” and “basically”. Your meaning and wording otherwise stay."
+                 ? "Edits like a careful editor: fixes slips, false starts and quick corrections like “decided, or proposed actually”, and trims filler like “yeah” and “you know”. Your meaning and ideas stay."
                  : "Removes ums and repeats and fixes punctuation, but keeps your phrasing, “yeah” and “kind of” included.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider().padding(.vertical, 4)
