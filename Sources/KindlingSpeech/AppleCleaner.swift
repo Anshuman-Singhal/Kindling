@@ -43,10 +43,49 @@ public enum AppleCleaner {
         return result.output
     }
 
+    /// Ways to ask the model, compared by `Kindling --cleanup-check`.
+    public enum Strategy: String, CaseIterable, Sendable {
+        /// The whole dictation in one go, rules only.
+        case whole
+        /// The whole dictation, after worked examples.
+        case examples
+        /// Piece by piece, rules only.
+        case pieces
+        /// Piece by piece, each after worked examples.
+        case piecesWithExamples = "pieces+examples"
+    }
+
     /// The model's answer and whether the safety check took it. Nil if the model
-    /// isn't available or failed. Used by `clean` and by `--cleanup-check`.
+    /// isn't available or failed. With pieces, a piece the check turns away keeps
+    /// the plain-rules text, and `accepted` says whether every piece was taken.
     public static func run(_ transcript: String, style: String = "", context: AppContext = .other,
-                           thorough: Bool = false) async -> (output: String, accepted: Bool)? {
+                           thorough: Bool = false, strategy: Strategy = .whole) async -> (output: String, accepted: Bool)? {
+        switch strategy {
+        case .whole:
+            return await once(transcript, style: style, context: context, thorough: thorough, examples: false)
+        case .examples:
+            return await once(transcript, style: style, context: context, thorough: thorough, examples: true)
+        case .pieces, .piecesWithExamples:
+            var parts: [String] = []
+            var all = true
+            var anyAnswer = false
+            for piece in SmartCleanup.chunks(transcript) {
+                let result = await once(piece, style: style, context: context, thorough: thorough,
+                                        examples: strategy == .piecesWithExamples)
+                if result != nil { anyAnswer = true }
+                if let result, result.accepted {
+                    parts.append(result.output)
+                } else {
+                    all = false
+                    parts.append(TextCleaner.clean(piece, thorough: thorough))
+                }
+            }
+            return anyAnswer ? (parts.joined(separator: " "), all) : nil
+        }
+    }
+
+    static func once(_ transcript: String, style: String, context: AppContext, thorough: Bool,
+                     examples: Bool) async -> (output: String, accepted: Bool)? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             guard case .available = SystemLanguageModel.default.availability else { return nil }
@@ -55,7 +94,8 @@ public enum AppleCleaner {
                 if let note = context.promptNote { instructions += "\n- \(note)" }
                 let session = LanguageModelSession(instructions: instructions)
                 let options = GenerationOptions(sampling: .greedy)
-                let response = try await session.respond(to: SmartCleanup.prompt(for: transcript), options: options)
+                let prompt = examples ? SmartCleanup.examplePrompt(for: transcript) : SmartCleanup.prompt(for: transcript)
+                let response = try await session.respond(to: prompt, options: options)
                 let output = SmartCleanup.unwrap(response.content)
                 return (output, SmartCleanup.accept(input: transcript, output: output, thorough: thorough))
             } catch {
