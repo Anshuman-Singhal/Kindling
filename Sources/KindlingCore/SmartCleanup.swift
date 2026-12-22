@@ -281,7 +281,7 @@ public enum SmartCleanup {
 
     /// Phrases that mean the speaker took something back, so a bigger cut is expected.
     /// "actually" or "wait" alone doesn't count: people say those in normal sentences.
-    static let correctionCues = ["scratch that", "delete that", "strike that", "never mind", "nevermind",
+    static let correctionCues = ["scratch that", "delete that", "delete the last", "strike that", "never mind", "nevermind",
                                  "i mean", "i meant", "make that", "make it", "change that", "change it to",
                                  "actually no", "actually wait", "actually make", "or rather",
                                  "wait no", "no wait"]
