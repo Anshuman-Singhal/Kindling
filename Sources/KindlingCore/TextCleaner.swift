@@ -162,6 +162,14 @@ public enum TextCleaner {
         return replace(text, #"(?i)(,\s*)?\b("# + words + #")\b[.,]?(?=\s|$|[.,!?])"#, with: "")
     }
 
+    /// Only the spoken take-backs ("delete that last sentence", "scratch that"), applied
+    /// the same way the live text box applies them. Smart Cleanup gets this text, not the
+    /// raw transcript, so the pasted text matches what you saw: Apple's small model
+    /// tends to keep the sentence you took back, or merge it with the next one.
+    public static func applyTakeBacks(_ raw: String) -> String {
+        tidy(applyUndo(raw))
+    }
+
     /// "Send it Monday. Actually scratch that, send it Tuesday." → "Send it Tuesday."
     /// Drops the sentence right before the phrase, and the phrase itself.
     /// Only a command said on its own counts: at the start, or after a pause the

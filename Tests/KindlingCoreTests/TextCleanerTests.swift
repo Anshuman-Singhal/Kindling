@@ -76,6 +76,34 @@ final class TextCleanerTests: XCTestCase {
         for (heard, shown) in ticks { check(heard, shown) }
     }
 
+    /// What Smart Cleanup is given: the take-backs already applied, the same way the
+    /// text box applies them. His three checks from Dec 22, 2026, as transcribed.
+    func testTakeBacksAppliedBeforeTheModel() {
+        XCTAssertEqual(TextCleaner.applyTakeBacks(
+            "I told my friend to delete that last sentence from his essay before he sent it."),
+            "I told my friend to delete that last sentence from his essay before he sent it.")
+        XCTAssertEqual(TextCleaner.applyTakeBacks(
+            "The meeting is on Thursday at noon. Delete that last sentence. The meeting moved to Friday."),
+            "The meeting moved to Friday.")
+        XCTAssertEqual(TextCleaner.applyTakeBacks(
+            "The meeting's on Thursday at noon. Delete that last sentence. The meeting moved to Friday."),
+            "The meeting moved to Friday.")
+        XCTAssertEqual(TextCleaner.applyTakeBacks(
+            "First idea is a blog. Scratch that last part. First idea is a newsletter. Delete that last sentence. Let's go with a podcast."),
+            "Let's go with a podcast.")
+        // Nothing left to clean: the app pastes the rules' empty text.
+        XCTAssertEqual(TextCleaner.applyTakeBacks("Bring the charger. Delete that last sentence."), "")
+    }
+
+    /// The rules-only final text (Light, or no Apple model) matches too, in Thorough as well.
+    func testFinalTextMatchesTheBoxWithoutTheModel() {
+        let said = "The meeting is on Thursday at noon. Delete that last sentence. The meeting moved to Friday."
+        XCTAssertEqual(TextCleaner.clean(said), "The meeting moved to Friday.")
+        XCTAssertEqual(TextCleaner.clean(said, thorough: true), "The meeting moved to Friday.")
+        let three = "First idea is a blog. Scratch that last part. First idea is a newsletter. Delete that last sentence. Let's go with a podcast."
+        XCTAssertEqual(TextCleaner.clean(three, thorough: true), "Let's go with a podcast.")
+    }
+
     func testUndoAtTheStartJustDisappears() {
         check("Scratch that. Hello there.", "Hello there.")
     }
