@@ -32,6 +32,9 @@ final class TextCleanerTests: XCTestCase {
     func testDeleteThatLastPart() {
         check("Thanks for the notes. I loved the intro. Wait, delete that last part. See you soon.",
               "Thanks for the notes. See you soon.")
+        check("Call me at six. Scratch that last part. Call me at seven.", "Call me at seven.")
+        // Said fluently inside a sentence, it's just words.
+        check("I asked it to delete that last part and it worked.", "I asked it to delete that last part and it worked.")
     }
 
     func testDeleteThatLastSentence() {
