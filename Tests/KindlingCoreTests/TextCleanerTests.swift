@@ -60,6 +60,22 @@ final class TextCleanerTests: XCTestCase {
               "Tell Sam to delete that draft. Meet at one.")
     }
 
+    /// The double-tap preview re-cleans the whole transcript every second, so a
+    /// take-back drops the sentence from the text box as soon as it's heard, and
+    /// what you say next carries on from there.
+    func testPreviewDropsSentenceLiveAndCarriesOn() {
+        let ticks = [
+            ("Meet at five.", "Meet at five."),
+            ("Meet at five. Delete that last sentence", ""),
+            ("Meet at five. Delete that last sentence.", ""),
+            ("Meet at five. Delete that last sentence. Meet at six", "Meet at six"),
+            ("Meet at five. Delete that last sentence. Meet at six. Bring snacks.", "Meet at six. Bring snacks."),
+            ("Meet at five. Delete that last sentence. Meet at six. Bring snacks. Scratch that last part. Bring drinks",
+             "Meet at six. Bring drinks"),
+        ]
+        for (heard, shown) in ticks { check(heard, shown) }
+    }
+
     func testUndoAtTheStartJustDisappears() {
         check("Scratch that. Hello there.", "Hello there.")
     }
