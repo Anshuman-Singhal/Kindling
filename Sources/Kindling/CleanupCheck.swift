@@ -37,7 +37,7 @@ enum CleanupCheck {
                 totals[strategy] = t
             }
         }
-        print("\n== Summary (\(samples.count) samples; lower distance is better)")
+        print("\n== Summary (\(samples.count) samples; lower distance is better; Thorough in the app uses fixes+examples)")
         for strategy in AppleCleaner.Strategy.allCases {
             guard let t = totals[strategy] else { continue }
             let n = Double(samples.count)

@@ -38,7 +38,9 @@ public enum AppleCleaner {
     /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
     public static func clean(_ transcript: String, style: String = "", context: AppContext = .other,
                              thorough: Bool = false) async -> String? {
-        guard let result = await run(transcript, style: style, context: context, thorough: thorough),
+        // Thorough: plain fixes first, then the model with worked examples (best in the cleanup check).
+        guard let result = await run(transcript, style: style, context: context, thorough: thorough,
+                                     strategy: thorough ? .fixesThenExamples : .whole),
               result.accepted else { return nil }
         return result.output
     }
@@ -53,6 +55,8 @@ public enum AppleCleaner {
         case pieces
         /// Piece by piece, each after worked examples.
         case piecesWithExamples = "pieces+examples"
+        /// Thorough's plain fixes, then the whole dictation after worked examples. What the app uses for Thorough.
+        case fixesThenExamples = "fixes+examples"
     }
 
     /// The model's answer and whether the safety check took it. Nil if the model
@@ -65,6 +69,9 @@ public enum AppleCleaner {
             return await once(transcript, style: style, context: context, thorough: thorough, examples: false)
         case .examples:
             return await once(transcript, style: style, context: context, thorough: thorough, examples: true)
+        case .fixesThenExamples:
+            return await once(thorough ? TextCleaner.thoroughFixes(transcript) : transcript,
+                              style: style, context: context, thorough: thorough, examples: true)
         case .pieces, .piecesWithExamples:
             var parts: [String] = []
             var all = true
