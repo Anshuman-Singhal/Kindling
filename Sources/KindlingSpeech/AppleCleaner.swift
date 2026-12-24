@@ -35,18 +35,22 @@ public enum AppleCleaner {
         #endif
     }
 
-    /// Returns cleaned text, or nil if the model isn't available or gave a bad answer.
-    public static func clean(_ transcript: String, style: String = "", context: AppContext = .other,
-                             thorough: Bool = false) async -> String? {
-        // Take-backs are applied by rules first, exactly as the live text box shows them;
-        // the model only tidies what's left.
-        let kept = TextCleaner.applyTakeBacks(transcript)
-        guard !kept.isEmpty else { return nil }
-        // Thorough: plain fixes first, then the model with worked examples (best in the cleanup check).
-        guard let result = await run(kept, style: style, context: context, thorough: thorough,
-                                     strategy: thorough ? .fixesThenExamples : .whole),
-              result.accepted else { return nil }
-        return result.output
+    /// Polishes text the rules have already cleaned (`TextCleaner.clean`), the same text the live
+    /// box shows, so the model only ever tidies and never decides what you took back. Goes line by
+    /// line: your line breaks stay, and a line whose answer looks wrong keeps the rules' text.
+    /// Nil if the model isn't available or no answer was any good.
+    public static func polish(_ cleaned: String, style: String = "", context: AppContext = .other,
+                              thorough: Bool = false) async -> String? {
+        var lines = cleaned.components(separatedBy: "\n")
+        var polished = false
+        for (i, line) in lines.enumerated() where SmartCleanup.needsModel(line, style: style, thorough: thorough) {
+            // Thorough does best with worked examples (see `Kindling --cleanup-check`).
+            guard let result = await run(line, style: style, context: context, thorough: thorough,
+                                         strategy: thorough ? .examples : .whole), result.accepted else { continue }
+            lines[i] = result.output
+            polished = true
+        }
+        return polished ? lines.joined(separator: "\n") : nil
     }
 
     /// Ways to ask the model, compared by `Kindling --cleanup-check`.
@@ -59,8 +63,8 @@ public enum AppleCleaner {
         case pieces
         /// Piece by piece, each after worked examples.
         case piecesWithExamples = "pieces+examples"
-        /// Thorough's plain fixes, then the whole dictation after worked examples. What the app uses for Thorough.
-        case fixesThenExamples = "fixes+examples"
+        /// The rules, then the whole dictation after worked examples. What the app does for Thorough.
+        case rulesThenExamples = "rules+examples"
     }
 
     /// The model's answer and whether the safety check took it. Nil if the model
@@ -73,8 +77,8 @@ public enum AppleCleaner {
             return await once(transcript, style: style, context: context, thorough: thorough, examples: false)
         case .examples:
             return await once(transcript, style: style, context: context, thorough: thorough, examples: true)
-        case .fixesThenExamples:
-            return await once(thorough ? TextCleaner.thoroughFixes(transcript) : transcript,
+        case .rulesThenExamples:
+            return await once(TextCleaner.clean(transcript, thorough: thorough),
                               style: style, context: context, thorough: thorough, examples: true)
         case .pieces, .piecesWithExamples:
             var parts: [String] = []
@@ -107,7 +111,7 @@ public enum AppleCleaner {
                 let options = GenerationOptions(sampling: .greedy)
                 let prompt = examples ? SmartCleanup.examplePrompt(for: transcript) : SmartCleanup.prompt(for: transcript)
                 let response = try await session.respond(to: prompt, options: options)
-                let output = SmartCleanup.unwrap(response.content)
+                let output = TextCleaner.finish(SmartCleanup.unwrap(response.content))
                 return (output, SmartCleanup.accept(input: transcript, output: output, thorough: thorough))
             } catch {
                 return nil

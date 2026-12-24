@@ -284,8 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     // The app you're typing in, so the text can match it.
                     let context = matchAppOn
                         ? AppContext.kind(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) : .other
-                    if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style, thorough: thorough),
-                       let smart = await AppleCleaner.clean(raw, style: style, context: context, thorough: thorough) {
+                    if smartCleanupOn, let smart = await AppleCleaner.polish(text, style: style, context: context, thorough: thorough) {
                         text = smart
                     }
                     text = context.adapt(words.apply(to: screenFix(text)))

@@ -1,21 +1,16 @@
 import Foundation
 
-/// Fast, rule-based tidy-up of a raw transcript. Runs on every dictation,
-/// with or without the AI model:
-/// - takes out filler sounds (um, uh, er, ah, hmm…)
-/// - collapses stutters ("the the" → "the")
-/// - follows "scratch that" / "delete that": drops what came just before it
+/// Fast, rule-based tidy-up of a raw transcript. Runs on every dictation, for the live
+/// text box and the pasted text alike, with or without the AI model:
 /// - turns "new line" and "new paragraph" into line breaks
+/// - takes out filler sounds, however they're spelled (`Fillers`)
+/// - follows spoken take-backs: "delete that last sentence", "Monday, actually Tuesday" (`TakeBacks`)
+/// - collapses stutters ("the the" → "the")
+/// - Thorough only: fixes false starts and forms proper sentences (`Sentences`)
 /// - fixes spacing and capitals that the edits leave behind
 public enum TextCleaner {
-    static let fillers: Set<String> = ["um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "ahh", "hmm", "hm", "mm", "mhm"]
     /// Words that are fine to say twice in a row.
     static let okToRepeat: Set<String> = ["had", "that", "is", "very", "really", "so", "no", "bye", "ha"]
-
-    /// Longer phrases first, so "delete that last part" is taken whole.
-    static let undoPhrases = ["scratch that last sentence", "delete that last sentence", "delete the last sentence",
-                              "scratch that last part", "delete that last part",
-                              "scratch that", "delete that", "strike that"]
 
     /// Spoken endings that mean "paste, then press Return".
     static let sendPhrases = ["send it", "send that", "press enter", "hit enter", "press return", "hit return"]
@@ -35,7 +30,7 @@ public enum TextCleaner {
         // Just the command, maybe with a filler or "okay"/"and" in front.
         let words = t.lowercased()
             .components(separatedBy: CharacterSet.letters.inverted)
-            .filter { !$0.isEmpty && !fillers.contains($0) }
+            .filter { !$0.isEmpty && !Fillers.isFiller($0) }
         let lead: Set<String> = ["ok", "okay", "and", "then", "now", "please", "so"]
         let core = words.drop(while: { lead.contains($0) }).joined(separator: " ")
         if sendAlone.contains(core) { return ("", true) }
@@ -60,18 +55,27 @@ public enum TextCleaner {
     }
 
     public static func clean(_ raw: String, thorough: Bool = false) -> String {
-        var text = raw
-        text = applyLineBreaks(text)
-        text = removeFillers(text)
+        var text = applyLineBreaks(raw)
+        text = Fillers.remove(from: text)
         text = applySlashes(text)
+        text = TakeBacks.apply(to: text)
+        text = collapseStutters(text)
         if thorough {
             text = thoroughFixes(text)
             text = removeFillerPhrases(text)
+            text = Sentences.form(text)
         }
-        text = applyUndo(text)
-        text = collapseStutters(text)
-        text = tidy(text)
-        return text
+        return tidy(text)
+    }
+
+    /// The last pass over the AI model's answer, so nothing it missed or brought back gets pasted.
+    public static func finish(_ output: String) -> String {
+        tidy(collapseStutters(Fillers.remove(from: output)))
+    }
+
+    /// Only the spoken take-backs.
+    static func applyTakeBacks(_ raw: String) -> String {
+        tidy(TakeBacks.apply(to: raw))
     }
 
     // MARK: Steps
@@ -93,71 +97,30 @@ public enum TextCleaner {
         return t
     }
 
-    static let wordPattern = #"[\p{L}\p{N}'’]+"#
-
-    /// "X, or Y actually," means Y replaces X. Y is up to five words; X is the same
-    /// number of words right before the comma, or starts at the nearest earlier copy
-    /// of Y's first word ("the login page, or the signup page actually" → "the signup page").
+    /// "X, or Y actually," means Y replaces X. Y is up to five words; X starts at the nearest
+    /// earlier copy of Y's first word ("the login page, or the signup page actually" → "the
+    /// signup page"), or is the same number of words right before the comma.
     /// Stays inside one sentence.
     static func applyInlineSwaps(_ text: String) -> String {
-        let word = wordPattern
-        return swap(text, pattern: #",\s+or\s+((?:"# + word + #"\s+){0,4}?"# + word + #")\s+actually\b,?"#)
-    }
-
-    /// A quick take-back between commas swaps just the words before it, the way you
-    /// meant it: "Let's meet Monday, scratch that, Tuesday" → "Let's meet Tuesday",
-    /// "the launch is Monday, actually scratch that, the launch is Tuesday" → "the launch is Tuesday".
-    /// The new words run to the end of the sentence. If it's unclear what they replace,
-    /// it's left for `applyUndo`, which drops the sentence.
-    static func applyInlineTakeBacks(_ text: String) -> String {
-        let word = wordPattern
-        return swap(text, pattern: #",\s+(?:(?:actually|wait|no),?\s+)*(?:scratch that|delete that|strike that),\s+((?:"#
-                    + word + #"\s+){0,4}?"# + word + #")(?=\s*(?:[.!?\n]|$))"#,
-                    twoWordAnchor: true, maxCountFallback: 2)
-    }
-
-    /// Replaces each match with its first group, starting the cut where the old words began.
-    /// The old words start at the nearest earlier copy of the new words' first two words
-    /// (if `twoWordAnchor`), else of the first word among the last six, else the same
-    /// number of words back (only for up to `maxCountFallback` new words).
-    static func swap(_ text: String, pattern: String, twoWordAnchor: Bool = false, maxCountFallback: Int = 5) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
-              let wordRegex = try? NSRegularExpression(pattern: wordPattern) else { return text }
-        var t = text as NSString
-        var from = 0
-        while let m = regex.firstMatch(in: t as String, range: NSRange(location: from, length: t.length - from)) {
-            let replacement = t.substring(with: m.range(at: 1))
-            let newWords = replacement.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-            let before = t.substring(to: m.range.location) as NSString
-            let stop = before.rangeOfCharacter(from: CharacterSet(charactersIn: ".!?\n"), options: .backwards)
-            let sentenceStart = stop.location == NSNotFound ? 0 : stop.location + 1
-            let found = wordRegex.matches(in: t as String,
-                                          range: NSRange(location: sentenceStart, length: m.range.location - sentenceStart))
-            let lower = found.map { t.substring(with: $0.range).lowercased() }
-            var cut: Int?
-            if twoWordAnchor, newWords.count >= 2 {
-                for i in stride(from: lower.count - 2, through: 0, by: -1)
-                where lower[i] == newWords[0] && lower[i + 1] == newWords[1] {
-                    cut = found[i].range.location
-                    break
-                }
-            }
-            if cut == nil, let first = newWords.first,
-               let i = lower.indices.suffix(6).last(where: { lower[$0] == first }) {
-                cut = found[i].range.location
-            }
-            if cut == nil, !newWords.isEmpty, newWords.count <= maxCountFallback, found.count >= newWords.count {
-                cut = found[found.count - newWords.count].range.location
-            }
-            guard let cutAt = cut else {
-                from = NSMaxRange(m.range)
-                continue
-            }
-            t = t.replacingCharacters(in: NSRange(location: cutAt, length: NSMaxRange(m.range) - cutAt),
-                                      with: replacement) as NSString
-            from = cutAt + (replacement as NSString).length
+        var words = SpokenWords.split(text)
+        var i = 1
+        while i < words.count {
+            defer { i += 1 }
+            guard words[i].key == "or", words[i - 1].trail == ",",
+                  let actually = (i + 2..<min(words.count, i + 7)).first(where: { words[$0].key == "actually" }),
+                  !words[i..<actually].contains(where: \.pauses) else { continue }
+            let new = words[(i + 1)..<actually].map(\.key)
+            let sentence = Clauses.sentenceStart(words, before: i)
+            guard let start = TakeBacks.replacedStart(new, in: words, from: sentence, to: i,
+                                                      twoWordsFirst: false, maxByCount: 5) else { continue }
+            let ending = words[actually].trail
+            words[actually - 1].trail = ending == "," ? "" : ending
+            words[actually - 1].breaks = words[actually].breaks
+            words.remove(at: actually)
+            words.removeSubrange(start...i)
+            i = start
         }
-        return t as String
+        return SpokenWords.join(words)
     }
 
     /// Thorough cleanup, without the AI model: only the safe cases, where the
@@ -169,9 +132,12 @@ public enum TextCleaner {
         // ", you know," inside a sentence.
         t = replace(t, #"(?i),\s*(?:"# + phrases + #")\s*,"#, with: ",")
         // "Yeah, " / "So, " / "Like, " / "Basically, " opening a sentence.
-        t = replace(t, #"(?i)(^|[.!?]\s+)(?:yeah|so|okay so|ok so|like|basically|well)\s*,\s*"#, with: "$1")
+        t = replace(t, #"(?i)(^|[.!?]\s+)(?:yeah|so|okay so|ok so|like|basically|well|you know|i mean)\s*,\s*"#, with: "$1")
         // ", you know." at the end of a sentence.
         t = replace(t, #"(?i),\s*(?:you know|i guess|basically)\s*([.!?])"#, with: "$1")
+        // "but you know we should ask", "we were like really tired".
+        t = replace(t, #"\b(and|but|so|because)\s+you know\s+(?=(?:i|we|you|he|she|they|it|let's)\b)"#, with: "$1 ")
+        t = replace(t, #"\b(is|was|are|were|am|it's|i'm|we're|they're)\s+like\s+(?=(?:really|very|super|so|totally)\b)"#, with: "$1 ")
         return t
     }
 
@@ -191,78 +157,29 @@ public enum TextCleaner {
         return t
     }
 
-    static func removeFillers(_ text: String) -> String {
-        let words = fillers.sorted { $0.count > $1.count }.joined(separator: "|")
-        // A filler plus the comma or space around it, e.g. "So, um, I think" → "So, I think".
-        return replace(text, #"(?i)(,\s*)?\b("# + words + #")\b[.,]?(?=\s|$|[.,!?])"#, with: "")
-    }
-
-    /// Only the spoken take-backs ("delete that last sentence", "scratch that"), applied
-    /// the same way the live text box applies them. Smart Cleanup gets this text, not the
-    /// raw transcript, so the pasted text matches what you saw: Apple's small model
-    /// tends to keep the sentence you took back, or merge it with the next one.
-    public static func applyTakeBacks(_ raw: String) -> String {
-        tidy(applyUndo(raw))
-    }
-
-    /// "Send it Monday. Actually scratch that, send it Tuesday." → "Send it Tuesday."
-    /// Drops the sentence right before the phrase, and the phrase itself.
-    /// Only a command said on its own counts: at the start, or after a pause the
-    /// transcript marks with . ! ? or a comma, and followed by one too (or the end).
-    /// Said fluently inside a sentence ("I told it to delete that last sentence, and…")
-    /// it's just words, and stays.
-    static func applyUndo(_ text: String) -> String {
-        var t = applyInlineTakeBacks(text)
-        let pattern = "(?i)\\b(actually,?\\s+|wait,?\\s+|no,?\\s+)*(" + undoPhrases.joined(separator: "|")
-            + ")\\b(?=[ \\t]*(?:[.,!?;:\\n]|$))[.,!?]?\\s*"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return t }
-        var searchFrom = t.startIndex
-        while let match = regex.firstMatch(in: t, range: NSRange(searchFrom..., in: t)),
-              let range = Range(match.range, in: t) {
-            let before = t[..<range.lowerBound]
-            // Last character before the phrase, spaces aside.
-            var end = before.endIndex
-            while end > before.startIndex, " \t".contains(before[before.index(before: end)]) {
-                end = before.index(before: end)
-            }
-            let last: Character? = end > before.startIndex ? before[before.index(before: end)] : nil
-            // Mid-sentence: part of what you're saying, not a command.
-            if let last, !".!?,;:\n".contains(last) {
-                searchFrom = range.upperBound
-                continue
-            }
-            // Back up to the end of the previous sentence.
-            let bodyEnd = last.map { ".!?,".contains($0) } == true ? before.index(before: end) : end
-            var cut = before.startIndex
-            if let boundary = before[..<bodyEnd].lastIndex(where: { ".!?\n".contains($0) }) {
-                cut = before.index(after: boundary)
-            }
-            let kept = String(t[..<cut])
-            t = kept + " " + String(t[range.upperBound...])
-            searchFrom = t.index(t.startIndex, offsetBy: kept.count)
-        }
-        return t
-    }
-
+    /// "I I think" and "I, I think" → "I think". A comma only counts between small words,
+    /// where a repeat is a stumble: "no, no" and "very, very" are said on purpose.
     static func collapseStutters(_ text: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"(?i)\b(\w+)(\s+\1\b)+"#) else { return text }
-        var t = text
-        var offset = 0
-        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-            guard let whole = Range(match.range, in: text), let word = Range(match.range(at: 1), in: text) else { continue }
-            if okToRepeat.contains(text[word].lowercased()) { continue }
-            let start = t.index(t.startIndex, offsetBy: text.distance(from: text.startIndex, to: whole.lowerBound) - offset)
-            let end = t.index(start, offsetBy: text.distance(from: whole.lowerBound, to: whole.upperBound))
-            t.replaceSubrange(start..<end, with: text[word])
-            offset += text.distance(from: whole.lowerBound, to: whole.upperBound) - text[word].count
+        let small: Set<String> = ["i", "the", "a", "an", "we", "you", "they", "he", "she", "it", "to", "and", "but", "of", "in", "my", "if"]
+        let words = SpokenWords.split(text)
+        var out: [SpokenWord] = []
+        for word in words {
+            if let last = out.last, last.key == word.key, last.breaks.isEmpty, !okToRepeat.contains(word.key),
+               last.trail.isEmpty || (last.trail == "," && small.contains(word.key)) {
+                out[out.count - 1].trail = word.trail
+                out[out.count - 1].breaks = word.breaks
+            } else {
+                out.append(word)
+            }
         }
-        return t
+        return out == words ? text : SpokenWords.join(out)
     }
 
     static func tidy(_ text: String) -> String {
         var t = text
         t = replace(t, #"[ \t]+"#, with: " ")
-        t = replace(t, #" +([,.!?;:])"#, with: "$1")
+        // Not before a word: "run ./build" and ".env" keep their space.
+        t = replace(t, #" +([,.!?;:])(?=[\s,.!?;:]|$)"#, with: "$1")
         t = replace(t, #"([,;:])(?:\s*[,;:])+"#, with: "$1")
         t = replace(t, #",\s*([.!?])"#, with: "$1")
         t = replace(t, #"^[\s,.;:]+"#, with: "")
@@ -272,18 +189,24 @@ public enum TextCleaner {
         return capitalizeSentences(t)
     }
 
+    /// Capitalizes the first letter of each sentence. A dot inside a word ("README.md", ".env") doesn't end one.
     static func capitalizeSentences(_ text: String) -> String {
         var result = ""
+        var ended = false
         var capNext = true
         for ch in text {
-            if capNext, ch.isLetter {
+            if ch.isWhitespace {
+                capNext = capNext || ended || ch.isNewline
+                result.append(ch)
+            } else if capNext, ch.isLetter {
                 result.append(contentsOf: ch.uppercased())
                 capNext = false
             } else {
                 result.append(ch)
-                if ".!?\n".contains(ch) { capNext = true }
-                else if !ch.isWhitespace { capNext = false }
+                // Opening quotes and brackets wait for the letter; ".env" and "5" are the first word themselves.
+                if !"\"“‘'([".contains(ch) { capNext = false }
             }
+            if ".!?".contains(ch) { ended = true } else if !"\"”’')]".contains(ch) { ended = false }
         }
         return result
     }

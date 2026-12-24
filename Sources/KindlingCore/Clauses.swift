@@ -1,0 +1,104 @@
+import Foundation
+
+/// Where one spoken thought ends and the next begins. At a normal pace the speech model
+/// often puts only a comma between two sentences ("Thanks for the notes, the budget is due
+/// Monday"), so a comma followed by a new subject and verb counts as a boundary too.
+enum Clauses {
+    static let subjectPronouns: Set<String> = ["i", "we", "you", "he", "she", "they", "it", "there"]
+    private static let determiners: Set<String> = ["the", "my", "our", "your", "his", "her", "their", "this", "these", "those",
+                                                   "a", "an", "every", "everyone", "everything", "someone", "nobody"]
+    /// These stand as a subject by themselves: "this is", "everyone brings".
+    private static let soleSubjects: Set<String> = ["this", "these", "those", "everyone", "everything", "someone", "nobody"]
+    static let verbs: Set<String> = [
+        "is", "are", "was", "were", "am", "isn't", "aren't", "wasn't", "weren't", "has", "have", "had", "haven't", "hasn't", "hadn't",
+        "will", "won't", "would", "wouldn't", "can", "can't", "cannot", "could", "couldn't", "should", "shouldn't", "must", "might", "may",
+        "do", "does", "did", "don't", "doesn't", "didn't", "need", "needs", "want", "wants", "think", "thinks", "know", "knows",
+        "go", "goes", "went", "get", "gets", "got", "make", "makes", "made", "take", "takes", "took", "see", "saw", "say", "says", "said",
+        "ship", "ships", "start", "starts", "move", "moves", "work", "works", "look", "looks", "like", "likes", "love", "loves",
+        "feel", "feels", "felt", "keep", "keeps", "kept", "run", "runs", "ran", "send", "sent", "come", "comes", "came",
+        "meet", "meets", "met", "rest", "party", "leave", "leaves", "left", "found", "find", "told", "gave", "seems", "really", "just", "also",
+    ]
+    private static let contractions = ["'m", "'re", "'ll", "'ve", "'d", "'s"]
+    /// A clause that opens with one of these leans on the next one: "If it rains, we'll stay in."
+    static let subordinators: Set<String> = [
+        "if", "when", "while", "after", "before", "since", "because", "although", "though", "unless", "until", "once", "as",
+        "whenever", "wherever", "where", "whether", "even", "given", "whatever", "what", "how", "why", "which", "who", "that",
+    ]
+    /// "She said, we…", "The good news is, we…": the next words finish this thought.
+    private static let unfinished: Set<String> = ["say", "says", "said", "think", "know", "mean", "guess", "believe", "hope", "told", "ask",
+                                                  "asked", "is", "are", "was", "were", "that", "like"]
+    /// "It's good, I think": an aside, not a new sentence.
+    private static let asideVerbs: Set<String> = ["think", "guess", "mean", "know", "believe", "hope", "suppose", "said"]
+
+    /// A subject and its verb start at `i`: "we should", "the budget is", "it's", "let's".
+    static func startsClause(_ words: [SpokenWord], at i: Int, before end: Int? = nil) -> Bool {
+        let end = end ?? words.count
+        guard i < end else { return false }
+        let first = words[i].key
+        if first == "let's" || first == "that's" { return true }
+        for c in contractions where first.hasSuffix(c) {
+            return subjectPronouns.contains(String(first.dropLast(c.count)))
+        }
+        if words[i].pauses { return false }
+        if subjectPronouns.contains(first) {
+            return i + 1 < end && (verbs.contains(words[i + 1].key) || isPastTense(words[i + 1].key))
+        }
+        // A name: "Sam is bringing drinks".
+        if let c = words[i].text.first, c.isUppercase, !determiners.contains(first), SpokenWords.Kind.of(first) == nil,
+           i + 1 < end, finiteAfterNoun(words[i + 1].key), !subordinators.contains(first), !leanOpeners.contains(first) { return true }
+        guard determiners.contains(first) else { return false }
+        for j in (i + 1)..<max(i + 1, min(end, i + 5)) {
+            let key = words[j].key
+            // The noun comes first, so "my like" isn't a clause.
+            if j > i + 1 || soleSubjects.contains(first), finiteAfterNoun(key) { return true }
+            if words[j].pauses || subordinators.contains(key) { return false }
+        }
+        return false
+    }
+
+    private static func finiteAfterNoun(_ key: String) -> Bool {
+        (verbs.contains(key) && !["work", "look", "party", "rest", "start", "move", "like", "run", "just", "really", "also", "left"].contains(key))
+            || isPastTense(key)
+    }
+
+    private static func isPastTense(_ key: String) -> Bool { key.count > 4 && key.hasSuffix("ed") }
+
+    /// Two sentences joined by just a comma: a finished thought before `i`, a new one from it.
+    static func isSplice(_ words: [SpokenWord], at i: Int) -> Bool {
+        guard i > 0, i < words.count, words[i - 1].trail == ",", words[i - 1].breaks.isEmpty else { return false }
+        let start = words[i].key == "then" ? i + 1 : i
+        guard startsClause(words, at: start), !unfinished.contains(words[i - 1].key) else { return false }
+        // "It's good, I think."
+        let length = (words[i...].firstIndex { $0.pauses } ?? words.count - 1) - i + 1
+        if length < 3 || (start + 1 < words.count && asideVerbs.contains(words[start + 1].key) && words[start].key == "i" && length < 5) { return false }
+        // Look back through the comma-separated pieces for the one that carries the thought.
+        var end = i
+        while end > 0 {
+            var from = end - 1
+            while from > 0, !words[from - 1].pauses { from -= 1 }
+            if subordinators.contains(words[from].key) { return false }
+            if ["thanks", "thank", "please"].contains(words[from].key) { return true }
+            if (from..<end).contains(where: { startsClause(words, at: $0, before: end) }) { return true }
+            let opensSentence = from == 0 || words[from - 1].endsSentence
+            if opensSentence {
+                return end - from >= 3 && !leanOpeners.contains(words[from].key) && !determiners.contains(words[from].key)
+            }
+            end = from
+        }
+        return false
+    }
+
+    /// "On Monday, we ship": an opener for the next words, not a sentence of its own.
+    private static let leanOpeners: Set<String> = [
+        "in", "on", "at", "by", "for", "from", "with", "without", "during", "under", "over", "to", "like", "also", "however", "so", "well", "hey", "hi",
+        "yes", "no", "yeah", "okay", "ok", "actually", "honestly", "basically", "finally", "first", "next", "now", "today", "tomorrow",
+        "maybe", "hopefully", "eventually", "meanwhile", "instead", "and", "but", "or", "then", "one", "last", "this", "another",
+    ]
+
+    /// Where the sentence holding the word before `end` begins.
+    static func sentenceStart(_ words: [SpokenWord], before end: Int) -> Int {
+        var i = end - 1
+        while i > 0, !words[i - 1].endsSentence, !isSplice(words, at: i) { i -= 1 }
+        return max(0, i)
+    }
+}
