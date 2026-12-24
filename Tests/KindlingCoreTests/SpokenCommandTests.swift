@@ -13,7 +13,7 @@ final class SpokenCommandTests: XCTestCase {
         "delete that last part", "delete the last part", "delete that part", "delete that last bit", "delete that last line",
         "scratch that", "scratch that last sentence", "scratch the last part", "scratch that last part",
         "strike that", "strike that last sentence", "erase that last sentence", "remove that last sentence",
-        "remove the last sentence", "undo that last sentence", "take out that last sentence", "get rid of that last sentence",
+        "erase the last sentence", "undo that last sentence", "take out that last sentence", "get rid of that last sentence",
         "cut that last sentence", "take that last part out", "delete that last sentence please", "please delete that last sentence",
         "actually delete that last sentence", "wait delete that last sentence", "no wait scratch that", "wait no scratch that",
         "okay delete that last sentence", "oh delete that last sentence", "sorry delete that last sentence",
@@ -49,9 +49,9 @@ final class SpokenCommandTests: XCTestCase {
             ("Thanks for the notes. Meet at noon, delete that. Meet at one.", "Thanks for the notes. Meet at one."),
             ("Thanks for the notes. The demo is at noon delete that the demo is at one.", "Thanks for the notes. The demo is at one."),
             ("Thanks for the notes. The demo is at noon delete that", "Thanks for the notes."),
-            ("Thanks for the notes. The demo is at noon remove that. We start at one.", "Thanks for the notes. We start at one."),
-            ("Thanks for the notes. The demo is at noon. Undo that. We start at one.", "Thanks for the notes. We start at one."),
-            ("Thanks for the notes. The demo is at noon. Take that out. We start at one.", "Thanks for the notes. We start at one."),
+            ("Thanks for the notes. The demo is at noon erase that. We start at one.", "Thanks for the notes. We start at one."),
+            ("Thanks for lunch delete that thanks for dinner.", "Thanks for dinner."),
+            ("The demo is at noon delete that my flight lands at one.", "My flight lands at one."),
         ], box)
     }
 
@@ -85,19 +85,19 @@ final class SpokenCommandTests: XCTestCase {
     func testDeleteNamedWords() {
         checkAll("named words", [
             ("I need eggs, milk, and bread. Delete that bread.", "I need eggs and milk."),
-            ("I need eggs, milk, and bread, delete bread.", "I need eggs and milk."),
+            ("I need eggs, milk, and bread, delete that bread.", "I need eggs and milk."),
             ("I need eggs, milk and bread. Delete that bread. See you.", "I need eggs and milk. See you."),
-            ("If it rains, bring boots and gloves. Delete gloves.", "If it rains, bring boots."),
-            ("Bring snacks and drinks. Delete drinks. See you there.", "Bring snacks. See you there."),
+            ("If it rains, bring boots and gloves. Delete that gloves.", "If it rains, bring boots."),
+            ("Bring snacks and drinks. Delete that drinks. See you there.", "Bring snacks. See you there."),
             ("I will be really late tonight. Delete the word really.", "I will be late tonight."),
             ("I will be really late tonight delete the word really", "I will be late tonight"),
-            ("Let's meet on Thursday at noon. Delete at noon.", "Let's meet on Thursday."),
+            ("Let's meet on Thursday at noon, delete that at noon.", "Let's meet on Thursday."),
             ("Let's meet on Thursday at noon. Um, delete that at noon.", "Let's meet on Thursday."),
-            ("Let's meet on Thursday at noon. Delete noon.", "Let's meet on Thursday."),
-            ("Bring the charger and the blue umbrella. Delete the part about the umbrella.", "Bring the charger."),
+            ("Let's meet on Thursday at noon. Delete that noon.", "Let's meet on Thursday."),
+            ("Bring the charger and the blue umbrella. Delete that part about the umbrella.", "Bring the charger."),
             ("Bring the charger and the blue umbrella. Delete that umbrella part.", "Bring the charger."),
-            ("The launch is Friday. Sam is late again. We ship on time. Delete the part about Sam.", "The launch is Friday. We ship on time."),
-            ("Tell Maya hello. Remove the word hello. Thanks.", "Tell Maya. Thanks."),
+            ("The launch is Friday. Sam is late again. We ship on time. Delete that part about Sam.", "The launch is Friday. We ship on time."),
+            ("Tell Maya hello. Delete the word hello. Thanks.", "Tell Maya. Thanks."),
         ], box)
     }
 
@@ -132,6 +132,45 @@ final class SpokenCommandTests: XCTestCase {
         checkAll("mentions stay", stay.map { ($0, $0) }, box)
     }
 
+    /// Prompts to a coding agent are full of "remove", "delete" and "undo". They stay word for word.
+    func testInstructionsToSomeoneElseStay() {
+        let stay = [
+            "The code logs passwords. Remove that.", "There's a console log in the handler. Please remove that.",
+            "Your last commit broke the tests. Undo that please.", "The migration failed. Undo that. Then run it again with the new schema.",
+            "Add tests, remove that, and push.", "Open the readme. Delete the last paragraph. Then add a section on setup.",
+            "Look at the test file. Remove the last line. Then run the tests.", "Go to the end of the file, delete the last line, and save.",
+            "On the homepage delete the last sentence.", "On the homepage, delete that last sentence.",
+            "Write a function that trims the string. Remove the last word. Return the rest.", "We no longer need lodash. Remove lodash.",
+            "I moved utils into helpers. Delete utils.", "Dark mode is broken. Remove dark mode.",
+            "The table shows name, email and phone. Remove phone.", "We have two files, foo and bar. Delete bar.",
+            "The landing page mentions free trials. Take out the part about free trials.",
+            "The readme talks about pricing and billing. Delete the part about pricing.", "The title says hello world. Delete the word hello.",
+            "The repo has old code. Delete that code.", "Go to the intro, delete that last sentence, and save.",
+            "We started from scratch that day.", "We built this from scratch that summer.", "Delete that last sentence never works.",
+            "Delete that last sentence doesn't work.", "Scratch that doesn't work.", "Fix delete that last sentence.",
+        ]
+        checkAll("instructions stay", stay.map { ($0, $0) }, box)
+    }
+
+    /// The command goes, and the "send it" after it is still heard as one.
+    func testSendItAfterATakeBack() {
+        let text = TextCleaner.clean("Thanks for lunch. See you at six delete that last sentence send it")
+        let result = TextCleaner.takeSendCommand(text)
+        XCTAssertTrue(result.send)
+        XCTAssertEqual(result.text, "Thanks for lunch.")
+    }
+
+    func testOddInputNeverCrashes() {
+        for said in ["", " ", ".", ",", "\n", "...", "- -", "Um. Uh.", "delete", "delete that", "delete the", "take that", "or", "I like tea, or",
+                     "Do you want coffee, or.", "We could get pizza, or um", "scratch that scratch that scratch that", "5 actually", "Monday, actually",
+                     "\"", "🎉", "delete that last two", "the word", "delete the word", "at five no"] {
+            _ = TextCleaner.clean(said)
+            _ = TextCleaner.clean(said, thorough: true)
+        }
+        XCTAssertEqual(TextCleaner.clean("I met Dr. Smith today, delete that last sentence."), "")
+        XCTAssertEqual(TextCleaner.clean("Hello Sam, new line, thanks for the notes, scratch that."), "Hello Sam")
+    }
+
     /// A mention and a real command in the same dictation.
     func testMentionThenCommand() {
         checkAll("mention then command", [
@@ -158,7 +197,10 @@ final class SpokenCommandTests: XCTestCase {
             ("See you tomorrow, actually tonight.", "See you tonight."), ("We launch in March, I mean April.", "We launch in April."),
         ], box)
         let stay = ["It actually worked on Monday.", "I met him Monday, and Tuesday was fine.", "Monday or Tuesday works.",
-                    "I can do Monday, actually Tuesday works better.", "We meet on Monday, Tuesday, and Friday.",
+                    "I can do Monday, actually Tuesday works better.",
+                    "I called at five, no one answered.", "We invited ten, no one came.", "Dinner is at seven, no two ways about it.",
+                    "I'll be there at six, sorry one second.", "Set the padding to 10, make it 20 on mobile.",
+                    "For button one, make it two times bigger.", "We are closed Sunday, no Monday meetings either.", "We meet on Monday, Tuesday, and Friday.",
                     "I actually like Tuesday.", "Wait until Friday, then call me.", "No, Tuesday is fine.",
                     "Is it Monday? No, Tuesday is the day.", "I have one, no more.", "Call me at 5, sorry for the late notice."]
         checkAll("like for like, left alone", stay.map { ($0, $0) }, box)

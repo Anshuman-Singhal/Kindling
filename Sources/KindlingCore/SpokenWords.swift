@@ -29,7 +29,10 @@ struct SpokenWord: Equatable {
     /// The transcript marks a pause after this word.
     var pauses: Bool { !trail.isEmpty || !breaks.isEmpty }
     /// The sentence ends with this word.
-    var endsSentence: Bool { !breaks.isEmpty || trail.contains { ".!?…".contains($0) } }
+    var endsSentence: Bool {
+        !breaks.isEmpty || (trail.contains { ".!?…".contains($0) } && !(trail == "." && Self.abbreviations.contains(key)))
+    }
+    private static let abbreviations: Set<String> = ["dr", "mr", "mrs", "ms", "prof", "st", "vs", "e.g", "i.e"]
 }
 
 enum SpokenWords {

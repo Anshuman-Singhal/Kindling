@@ -31,7 +31,7 @@ enum TakeBacks {
         case words(Int)
         /// "delete the word really", "delete that bread".
         case named([String])
-        /// "delete the part about the notebook".
+        /// "delete that part about the notebook".
         case partAbout([String])
     }
 
@@ -47,10 +47,11 @@ enum TakeBacks {
     /// Said on the way into a command, and removed with it.
     private static let leadIns = phrases("actually", "wait", "no", "oh", "oops", "sorry", "okay", "ok", "please", "well", "alright",
                                          "never mind", "nevermind", "hold on", "on second thought", "you know what", "my bad", "hey kindling")
+    /// These take back what you just said on their own. The other verbs are just as often an instruction
+    /// about a file ("remove the last word"), so they need "that last sentence" to point back at your words.
+    private static let coreVerbs: Set<String> = ["delete", "scratch", "strike", "erase"]
     private static let verbs = phrases("delete", "scratch", "strike", "erase", "remove", "undo", "cut", "take out", "get rid of", "cross out")
     private static let tails = phrases("please", "i said", "i just said", "that i said", "that i just said")
-    private static let sentenceUnits: Set<String> = ["sentence", "sentences", "part", "parts", "bit", "line", "lines", "thing", "phrase",
-                                                     "statement", "clause"]
     private static let counts = ["one": 1, "two": 2, "couple": 2, "three": 3, "few": 3, "four": 4, "five": 5,
                                  "2": 2, "3": 3, "4": 4, "5": 5]
 
@@ -79,59 +80,93 @@ enum TakeBacks {
         return c
     }
 
+    /// Walks the words of a command, stopping at the first pause.
+    private struct Reader {
+        let words: [SpokenWord]
+        var i: Int
+        private let start: Int
+
+        init(_ words: [SpokenWord], at i: Int) {
+            self.words = words
+            self.i = i
+            start = i
+        }
+
+        /// The next word, if it was said in the same breath.
+        var next: String? { i < words.count && (i == start || !words[i - 1].pauses) ? words[i].key : nil }
+
+        /// Steps over the next word if it's one of these.
+        mutating func take(_ options: Set<String>) -> String? {
+            guard let word = next, options.contains(word) else { return nil }
+            i += 1
+            return word
+        }
+    }
+
     /// What to take back, read from `start`. `commandStart` is where the whole command began, so
     /// words it names are looked up before it.
     private static func object(in words: [SpokenWord], at start: Int, verb: String, commandStart: Int) -> Command? {
-        guard start < words.count else { return nil }
-        var j = start
-        /// The next word, as long as there was no pause before it.
-        func next() -> String? { j < words.count && (j == start || !words[j - 1].pauses) ? words[j].key : nil }
+        var reader = Reader(words, at: start)
+        let determiner = reader.take(["that", "the", "this", "my", "those", "these"])
+        return unit(reader, determiner: determiner, verb: verb)
+            ?? named(reader, determiner: determiner, verb: verb, commandStart: commandStart)
+    }
 
-        var determiner: String?
-        if let w = next(), ["that", "the", "this", "my", "those", "these"].contains(w) { determiner = w; j += 1 }
-        let afterDeterminer = j
+    /// "[that] [whole] [last] [two] sentence(s)", "[that] last word".
+    private static func unit(_ reader: Reader, determiner: String?, verb: String) -> Command? {
+        var reader = reader
+        _ = reader.take(["whole", "entire", "very"])
+        let last = reader.take(["last", "previous", "final"]) != nil
+        let count = reader.take(Set(counts.keys)).flatMap { counts[$0] } ?? 1
+        if count == 2 { _ = reader.take(["of"]) }
+        guard let unit = reader.next else { return nil }
+        reader.i += 1
+        // "that part about the budget" names its words.
+        if reader.next == "about" { return nil }
 
-        // "[that] [whole] [last] [two] sentence(s)"
-        if let w = next(), ["whole", "entire", "very"].contains(w) { j += 1 }
-        var last = false
-        if let w = next(), ["last", "previous", "final"].contains(w) { last = true; j += 1 }
-        var count = 1
-        if let w = next(), let n = counts[w], j + 1 < words.count { count = n; j += 1 }
-        if next() == "of", count == 2 { j += 1 }
-        if let unit = next() {
-            let pointed = last || determiner == "that" || determiner == "this" || determiner == "those"
-            // "delete that line" is as likely about a line of code, so these need "last".
-            let vague = ["thing", "line", "lines", "clause", "statement"].contains(unit)
-            if sentenceUnits.contains(unit), pointed, !vague || last { return Command(end: j + 1, target: .sentences(count), verb: verb) }
-            if unit == "word" || unit == "words", pointed { return Command(end: j + 1, target: .words(count), verb: verb) }
-            if unit == "paragraph", pointed { return Command(end: j + 1, target: .paragraph, verb: verb) }
+        let that = ["that", "this", "those"].contains(determiner)
+        let target: Target
+        switch unit {
+        case "sentence", "sentences", "part", "parts", "bit", "phrase":
+            guard that || (last && (determiner == nil || coreVerbs.contains(verb))) else { return nil }
+            target = .sentences(count)
+        case "word", "words":
+            guard that || (last && coreVerbs.contains(verb)) else { return nil }
+            target = .words(count)
+        case "line", "lines", "thing", "paragraph":
+            // "delete that line" or "delete the last line" is as likely about a file, so these need "that last".
+            guard that, last else { return nil }
+            target = unit == "paragraph" ? .paragraph : .sentences(count)
+        default:
+            return nil
         }
+        return Command(end: reader.i, target: target, verb: verb)
+    }
 
-        // "the word really", "the part about the notebook"
-        j = afterDeterminer
-        if let w = next(), determiner == "the" || determiner == "that" {
-            if w == "word" || w == "words" || w == "phrase", let name = name(in: words, from: j + 1) {
-                return Command(end: j + 1 + name.count, target: .named(name), verb: verb)
-            }
-            if w == "part" || w == "bit", j + 1 < words.count, words[j + 1].key == "about", let name = name(in: words, from: j + 2) {
-                // "the umbrella" also finds "the blue umbrella".
-                let bare = name.count > 1 && ["the", "that", "my", "a"].contains(name[0]) ? Array(name.dropFirst()) : name
-                return Command(end: j + 2 + name.count, target: .partAbout(bare), verb: verb)
-            }
+    /// "the word really", "that part about the budget", "that budget part", "that bread", or just "that".
+    private static func named(_ reader: Reader, determiner: String?, verb: String, commandStart: Int) -> Command? {
+        guard let determiner, ["the", "that"].contains(determiner), coreVerbs.contains(verb) else { return nil }
+        let words = reader.words, first = reader.i
+        if let w = reader.next, ["word", "words", "phrase"].contains(w), !quotesText(words, before: commandStart),
+           let name = name(in: words, from: first + 1) {
+            return Command(end: first + 1 + name.count, target: .named(name), verb: verb)
         }
-
-        // "that umbrella part", "that bread", "at noon"
-        if determiner == nil || determiner == "that", let name = name(in: words, from: afterDeterminer) {
-            if determiner == "that", name.count > 1, name.last == "part" || name.last == "bit" {
-                return Command(end: afterDeterminer + name.count, target: .partAbout(Array(name.dropLast())), verb: verb)
+        guard determiner == "that" else { return nil }
+        if SpokenWords.matches(["part", "about"], in: words, at: first) || SpokenWords.matches(["bit", "about"], in: words, at: first),
+           let name = name(in: words, from: first + 2) {
+            // "the umbrella" also finds "the blue umbrella".
+            let bare = name.count > 1 && Clauses.determiners.contains(name[0]) ? Array(name.dropFirst()) : name
+            return Command(end: first + 2 + name.count, target: .partAbout(bare), verb: verb)
+        }
+        if reader.next != nil, let name = name(in: words, from: first) {
+            if name.count > 1, ["part", "bit"].contains(name[name.count - 1]) {
+                return Command(end: first + name.count, target: .partAbout(name.dropLast()), verb: verb)
             }
             if isEcho(name, in: words, before: commandStart) {
-                return Command(end: afterDeterminer + name.count, target: .named(name), verb: verb)
+                return Command(end: first + name.count, target: .named(name), verb: verb)
             }
         }
-        // Just "that".
-        if determiner == "that", verb != "cut" { return Command(end: afterDeterminer, target: .that, verb: verb) }
-        return nil
+        return Command(end: first, target: .that, verb: verb)
     }
 
     /// The words from `i` to the next pause, up to four of them.
@@ -141,33 +176,41 @@ enum TakeBacks {
         return end - i <= 4 ? words[i..<end].map(\.key) : nil
     }
 
-    /// "Eggs, milk and bread. Delete that bread" repeats words you just said, so they go. "There's an
-    /// old function here. Delete that function" is about a real function: it was introduced
-    /// with "an", so it stays an instruction.
-    private static func isEcho(_ name: [String], in words: [SpokenWord], before command: Int) -> Bool {
-        guard let at = lastIndex(of: name, in: words, before: command, sentences: 1) else { return false }
-        let introduced = words[max(0, at - 3)..<at].contains {
-            !$0.pauses && ["a", "an", "the", "this", "my", "our", "your", "some", "these", "those", "old"].contains($0.key)
+    /// "The title says hello world. Delete the word hello" is about the title, not your words.
+    private static func quotesText(_ words: [SpokenWord], before i: Int) -> Bool {
+        words[Clauses.sentenceStart(words, before: i)..<i].contains {
+            ["says", "say", "said", "reads", "called", "titled", "named", "labeled", "spells"].contains($0.key)
         }
-        return !introduced
+    }
+
+    /// "Eggs, milk and bread. Delete that bread" repeats words you just said, so they go. "The repo has
+    /// old code. Delete that code" is about the code itself. The difference: the words were the last
+    /// thing said, and were an item in a list, a day, a time or a number, or part of a phrase like "at noon".
+    private static func isEcho(_ name: [String], in words: [SpokenWord], before command: Int) -> Bool {
+        let at = command - name.count
+        guard at > 0, SpokenWords.matches(name, in: words, at: at) else { return false }
+        return words[at - 1].trail == "," || ["and", "or"].contains(words[at - 1].key) || prepositions.contains(words[at - 1].key)
+            || prepositions.contains(name[0]) || name[0] == "with" || SpokenWords.Kind.of(name[name.count - 1]) != nil
     }
 
     // MARK: Is it meant as a command?
 
     /// Words that lead into "delete that…" and make it part of what you're saying.
     private static let governors: Set<String> = [
-        "to", "can", "could", "should", "would", "will", "may", "might", "must", "shall", "do", "does", "did", "don't", "didn't", "won't",
-        "not", "never", "always", "i", "you", "we", "they", "he", "she", "it", "and", "or", "then", "let's", "lets", "just", "also", "help",
-        "the", "a", "an", "of", "for", "with", "by", "if", "when", "that", "who", "which", "why", "how", "gonna", "wanna", "gotta", "go",
-        "called", "named", "command", "phrase", "words", "word", "like", "so", "please", "try", "than", "as", "be", "is",
+        "to", "can", "could", "should", "would", "will", "may", "might", "must", "shall", "do", "does", "did", "don't", "didn't",
+        "won't", "not", "never", "always", "from", "fix", "test", "use", "i", "you", "we", "they", "he", "she", "it", "and", "or",
+        "then", "let's", "lets", "just", "also", "help", "the", "a", "an", "of", "for", "with", "by", "if", "when", "that", "who",
+        "which", "why", "how", "gonna", "wanna", "gotta", "go", "called", "named", "command", "phrase", "words", "word", "like",
+        "so", "please", "try", "than", "as", "be", "is",
     ]
     private static let reporting: Set<String> = ["say", "says", "said", "saying", "tell", "tells", "told", "telling", "ask", "asks", "asked",
                                                  "type", "typed", "shout", "yell"]
     /// Words that carry the sentence on after "delete that last sentence", so it was a mention or an instruction to someone.
     private static let followers: Set<String> = [
         "from", "of", "in", "on", "at", "by", "for", "with", "before", "after", "when", "if", "because", "so", "and", "or", "but",
-        "is", "was", "are", "were", "to", "as", "until", "unless", "while", "where", "which", "who", "command", "commands", "button",
-        "feature", "key", "works", "worked", "work", "again", "instead", "than", "every", "into", "without",
+        "is", "was", "are", "were", "to", "as", "until", "unless", "while", "where", "which", "who", "command", "commands",
+        "button", "feature", "key", "never", "always", "only", "doesn't", "isn't", "won't", "should", "needs", "would", "can",
+        "will", "has", "does", "works", "worked", "work", "again", "instead", "than", "every", "into", "without",
     ]
 
     private static func isMeant(_ command: Command, in words: [SpokenWord], at i: Int) -> Bool {
@@ -177,18 +220,27 @@ enum TakeBacks {
                 if governors.contains(before.key) || before.key.hasSuffix("'ll") || before.key.hasSuffix("n't") { return false }
                 // "tell him delete that last part"
                 if (max(0, i - 2)..<i).contains(where: { reporting.contains(words[$0].key) && !words[$0].endsSentence }) { return false }
-            } else if !before.endsSentence, reporting.contains(before.key) || ["then", "and", "so", "or", "first", "next"].contains(before.key) {
-                // "When I say, delete that last sentence, …"
-                return false
             }
+            // "When I say, delete that last sentence, …", "Then, delete that last sentence".
+            if before.pauses, !before.endsSentence,
+               reporting.contains(before.key) || ["then", "and", "so", "or", "first", "next"].contains(before.key) { return false }
+            // "On the homepage, delete that last sentence" says where, so it's an instruction.
+            let sentence = Clauses.sentenceStart(words, before: i)
+            if !before.endsSentence, prepositions.contains(words[sentence].key),
+               !(sentence..<i).contains(where: { Clauses.startsClause(words, at: $0, before: i) }) { return false }
         }
-        guard command.end < words.count, !words[command.end - 1].pauses else { return true }
+        guard command.end < words.count else { return true }
         let after = words[command.end].key
+        if words[command.end - 1].pauses {
+            // "Go to the intro, delete that last sentence, and save": one instruction after another.
+            return !(words[command.end - 1].trail == "," && after == "and" && !Clauses.startsClause(words, at: command.end + 1))
+        }
         if followers.contains(after) { return false }
         guard command.target == .that else { return true }
         // "delete that file": "that" points at the next word. "delete that the demo is at one": it can't.
         if command.verb == "scratch" { return !["idea", "plan", "itch", "thought", "one", "off"].contains(after) }
-        return Clauses.startsClause(words, at: command.end) || SpokenWords.Kind.of(after) != nil
+        return Clauses.subjectPronouns.contains(after) || Clauses.determiners.contains(after) || SpokenWords.Kind.of(after) != nil
+            || ["let's", "thanks", "thank", "please", "hey", "actually"].contains(after) || after.contains("'")
     }
 
     // MARK: Carrying it out
@@ -225,8 +277,11 @@ enum TakeBacks {
         var start = i
         for _ in 0..<n where start > 0 { start = Clauses.sentenceStart(words, before: start) }
         words.removeSubrange(start..<end)
+        guard start > 0 else { return start }
         // The sentence before may have ended in just a comma.
-        if start > 0, words[start - 1].trail == "," { words[start - 1].trail = "." }
+        if words[start - 1].trail == "," { words[start - 1].trail = "." }
+        // A line break that led into the removed sentence goes too, if nothing follows.
+        if start == words.count { words[start - 1].breaks = "" }
         return start
     }
 
@@ -330,8 +385,10 @@ enum TakeBacks {
         return new.count <= maxByCount && to - from >= new.count ? to - new.count : nil
     }
 
-    private static let swapCues = phrases("actually", "no", "wait", "sorry", "oops", "rather", "or rather", "i mean", "i meant", "make it",
-                                          "make that", "scratch that", "delete that", "strike that", "never mind", "nevermind")
+    private static let clearCues = phrases("actually", "no wait", "wait no", "or rather", "i mean", "i meant", "make that", "actually make it",
+                                           "scratch that", "delete that", "strike that", "never mind", "nevermind")
+    /// These open other sentences too ("at five, no one answered"), so the new word must stand on its own.
+    private static let looseCues = phrases("no", "wait", "sorry", "oops")
     private static let prepositions: Set<String> = ["by", "on", "at", "in", "for"]
     /// "Monday, actually Tuesday works better" is a new thought, not a swap.
     private static let verbsAfterSwap: Set<String> = ["is", "was", "are", "were", "works", "work", "worked", "would", "will", "sounds", "might",
@@ -346,7 +403,14 @@ enum TakeBacks {
         if kind == .number, !words[i].pauses, oldEnd < words.count, halves.contains(words[oldEnd].key) { oldEnd += 1 }
         let newSentence = words[oldEnd - 1].endsSentence
         var j = oldEnd
-        while let n = SpokenWords.longest(swapCues, in: words, at: j) { j += n }
+        var clear = false
+        while true {
+            if let n = SpokenWords.longest(clearCues, in: words, at: j) { j += n; clear = true; continue }
+            guard let n = SpokenWords.longest(looseCues, in: words, at: j) else { break }
+            j += n
+        }
+        // "No wait, make it Tuesday". Alone, "make it 20 on mobile" is an instruction.
+        if j > oldEnd, SpokenWords.matches(["make", "it"], in: words, at: j) { j += 2; clear = true }
         guard j > oldEnd, j < words.count, !words[j - 1].endsSentence || words[j - 1].key == "that" else { return nil }
 
         var new = j
@@ -358,7 +422,10 @@ enum TakeBacks {
             if i > 0, SpokenWords.numberWords.contains(words[i - 1].key) { return nil }
             if new + 1 < words.count, !words[new].pauses, SpokenWords.Kind.of(words[new + 1].key) == .number { return nil }
         }
+        if !clear, words[new].key == "one" { return nil }
         if new + 1 < words.count, !words[new].pauses {
+            if !clear, !halves.contains(words[new + 1].key), !prepositions.contains(words[new + 1].key),
+               words[new + 1].key != "and" { return nil }
             if verbsAfterSwap.contains(words[new + 1].key) { return nil }
             // After a full stop, only a fragment ("Actually, Tuesday.") is a swap.
             if newSentence, !halves.contains(words[new + 1].key), !prepositions.contains(words[new + 1].key) { return nil }

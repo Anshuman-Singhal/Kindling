@@ -22,8 +22,8 @@ enum Sentences {
             let repeated = (2...5).reversed().first { n in
                 guard i + 2 * n <= words.count else { return false }
                 let first = words[i..<(i + n)], second = words[(i + n)..<(i + 2 * n)]
-                // "over and over and over" is said on purpose.
-                return first.map(\.key) == second.map(\.key) && !first.contains { $0.key == "and" || $0.endsSentence }
+                // "over and over and over" is said on purpose, and so are digits.
+                return first.map(\.key) == second.map(\.key) && !first.contains { $0.key == "and" || $0.endsSentence || SpokenWords.Kind.of($0.key) == .number }
                     && Set(first.map(\.key)).count == n
             }
             if let n = repeated { words.removeSubrange(i..<(i + n)) } else { i += 1 }
@@ -110,6 +110,8 @@ enum Sentences {
 
     private static func isQuestion(_ words: [SpokenWord], at i: Int) -> Bool {
         let asking: Set<String> = ["can", "could", "would", "will", "do", "does", "did", "are", "is", "have", "has"]
-        return asking.contains(words[i].key) && ["you", "we", "i", "they", "he", "she", "it", "there"].contains(words[i + 1].key)
+        // "Do it again" and "Have it return an error" are instructions.
+        if ["do", "have"].contains(words[i].key), words[i + 1].key == "it" { return false }
+        return asking.contains(words[i].key) && Clauses.subjectPronouns.contains(words[i + 1].key)
     }
 }

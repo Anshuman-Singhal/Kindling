@@ -5,7 +5,7 @@ import Foundation
 /// Monday"), so a comma followed by a new subject and verb counts as a boundary too.
 enum Clauses {
     static let subjectPronouns: Set<String> = ["i", "we", "you", "he", "she", "they", "it", "there"]
-    private static let determiners: Set<String> = ["the", "my", "our", "your", "his", "her", "their", "this", "these", "those",
+    static let determiners: Set<String> = ["the", "my", "our", "your", "his", "her", "their", "this", "these", "those",
                                                    "a", "an", "every", "everyone", "everything", "someone", "nobody"]
     /// These stand as a subject by themselves: "this is", "everyone brings".
     private static let soleSubjects: Set<String> = ["this", "these", "those", "everyone", "everything", "someone", "nobody"]
@@ -51,7 +51,8 @@ enum Clauses {
             let key = words[j].key
             // The noun comes first, so "my like" isn't a clause.
             if j > i + 1 || soleSubjects.contains(first), finiteAfterNoun(key) { return true }
-            if words[j].pauses || subordinators.contains(key) { return false }
+            // "the last time we met" is not "the … met".
+            if words[j].pauses || subordinators.contains(key) || subjectPronouns.contains(key) { return false }
         }
         return false
     }
@@ -76,20 +77,37 @@ enum Clauses {
         while end > 0 {
             var from = end - 1
             while from > 0, !words[from - 1].pauses { from -= 1 }
-            if subordinators.contains(words[from].key) { return false }
-            if ["thanks", "thank", "please"].contains(words[from].key) { return true }
-            if (from..<end).contains(where: { startsClause(words, at: $0, before: end) }) { return true }
-            let opensSentence = from == 0 || words[from - 1].endsSentence
-            if opensSentence {
-                return end - from >= 3 && !leanOpeners.contains(words[from].key) && !determiners.contains(words[from].key)
-            }
+            if let complete = isThought(words, from..<end) { return complete }
+            if from == 0 || words[from - 1].endsSentence { return false }
             end = from
         }
         return false
     }
 
+    /// Whether one comma-separated piece is a sentence by itself. Nil for a bare fragment ("milk",
+    /// "last night"), which leaves the answer to the piece before it.
+    private static func isThought(_ words: [SpokenWord], _ piece: Range<Int>) -> Bool? {
+        let first = words[piece.lowerBound].key
+        let second = piece.count > 1 ? words[piece.lowerBound + 1].key : ""
+        if piece.count == 1 || subordinators.contains(first) || leaning.contains(first) || first.hasSuffix("ing")
+            || second == "that" || (first == "thanks" && second == "to") { return false }
+        if imperatives.contains(first) { return true }
+        // "The last time we met" has a clause inside but isn't one.
+        if determiners.contains(first) { return startsClause(words, at: piece.lowerBound, before: piece.upperBound) ? true : nil }
+        return piece.contains { startsClause(words, at: $0, before: piece.upperBound) } ? true : nil
+    }
+
+    /// "Based on what we know, …", "Had I known, …": these lean on the words after the comma.
+    private static let leaning: Set<String> = ["based", "compared", "regardless", "not", "had", "despite", "except", "besides", "rather", "just"]
+    /// Openers of a sentence without a subject: "Thanks for the notes", "Send it to Priya".
+    private static let imperatives: Set<String> = [
+        "thanks", "thank", "please", "send", "tell", "call", "bring", "make", "let", "check", "look", "ask", "remember", "pack", "meet", "get",
+        "take", "give", "keep", "add", "run", "open", "go", "email", "text", "write", "read", "book", "buy", "pick", "put", "try", "find",
+        "set", "move", "finish", "start", "use", "update", "fix", "push",
+    ]
+
     /// "On Monday, we ship": an opener for the next words, not a sentence of its own.
-    private static let leanOpeners: Set<String> = [
+    static let leanOpeners: Set<String> = [
         "in", "on", "at", "by", "for", "from", "with", "without", "during", "under", "over", "to", "like", "also", "however", "so", "well", "hey", "hi",
         "yes", "no", "yeah", "okay", "ok", "actually", "honestly", "basically", "finally", "first", "next", "now", "today", "tomorrow",
         "maybe", "hopefully", "eventually", "meanwhile", "instead", "and", "but", "or", "then", "one", "last", "this", "another",
@@ -97,8 +115,9 @@ enum Clauses {
 
     /// Where the sentence holding the word before `end` begins.
     static func sentenceStart(_ words: [SpokenWord], before end: Int) -> Int {
+        guard end > 0 else { return 0 }
         var i = end - 1
         while i > 0, !words[i - 1].endsSentence, !isSplice(words, at: i) { i -= 1 }
-        return max(0, i)
+        return i
     }
 }

@@ -124,10 +124,10 @@ To uninstall, quit Kindling from its menu and move it to the Trash. The speech m
 - **Screen Words:** names and terms already on your screen are spelled the way they appear there. Reply to a thread with Arjun in it and "Erjan" comes out "Arjun"; say "fetch user prefs" in a file that uses `fetchUserPrefs` and you get `fetchUserPrefs`. It only changes a word when it's a close, clear match, never changes everyday words, and leaves it alone when two words on screen sound alike. Your Personal Words always win. Nothing is saved, and password fields and password managers are never read. Turn it off in Settings.
 - **Settings** (menu → Settings…, or ⌘,): all the on/off switches in one window: the dictation keys, Smart Cleanup, Screen Words, Match the App, Learn My Corrections, Edit by Voice, Live Text, Hide Ember in Full Screen, Sounds, Open at Login and automatic updates.
 - **Say it to fix it:** no pause needed, and it works the same in the live box and the pasted text.
-  - **Take back a sentence:** "delete that last sentence", "scratch that", "delete that", "remove the last part", "delete the last two sentences". An "um", "okay" or "actually" in front is fine.
-  - **Take back some words:** "delete that last word", "delete the last three words", "delete the word really", "delete the part about the budget", or "delete that" plus the words you just said ("eggs, milk and bread, delete that bread").
+  - **Take back a sentence:** "delete that last sentence", "scratch that", "delete that", "delete the last part", "delete the last two sentences". An "um", "okay" or "actually" in front is fine.
+  - **Take back some words:** "delete that last word", "delete the last three words", "delete the word really", "delete that part about the budget", or "delete that" plus what you just said ("eggs, milk and bread, delete that bread").
   - **Swap a day, time or number:** "let's meet Monday, actually Tuesday" gives "let's meet Tuesday".
-  - **Talking about deleting stays as words:** "I told him to delete that last sentence", "can you delete that file".
+  - **Talking about deleting stays as words:** "I told him to delete that last sentence", "can you delete that file", "open the readme and remove the last line".
   - **Also:** "new line", "new paragraph", and "slash" for a slash ("N slash A" gives N/A, "and slash or" gives and/or). Smart Cleanup follows looser corrections too, like "wait, no…" and "make that…".
 - **Ums and ahs** always go, however long you stretch them, and so do stutters.
 - **Ember:** drag it anywhere on screen; it remembers the spot. Right-click it to snooze it for an hour or until tomorrow, hide it, or open its room.

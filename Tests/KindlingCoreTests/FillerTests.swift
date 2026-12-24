@@ -28,7 +28,7 @@ final class FillerTests: XCTestCase {
 
     func testRealWordsStay() {
         let stay = ["The ER is open.", "It's 5 mm wide.", "The umbrella is in the hall.", "Uh-oh, it broke.", "Oh, that's fine.",
-                    "Ahmed and Erin are here.", "He's in the ERM team.", "It was an aha moment.", "Hers is the red one.", "Huh, interesting.",
+                    "Ahmed and Erin are here.", "He's in the ERM team.", "It was an aha moment.", "Hers is the red one.", "Huh, interesting.", "He said \"um\" a lot.",
                     "Let's err on the side of caution.", "We picked plan A. Then we shipped."]
         checkAll("real words stay", stay.map { ($0, $0) }) { TextCleaner.clean($0) }
     }
@@ -42,6 +42,10 @@ final class FillerTests: XCTestCase {
             ("We need the. New file.", "We need the new file."),
             ("It's for Sam and. Um, Priya.", "It's for Sam and Priya."),
             ("I went home. Um, then I slept.", "I went home. Then I slept."),
+            ("That's where we are. Um, now let's talk about pricing.", "That's where we are. Now let's talk about pricing."),
+            ("I don't know what it is. Um, let's check.", "I don't know what it is. Let's check."),
+            ("Yes we will. Uh, Sam will help.", "Yes we will. Sam will help."),
+            ("Log in. Um, then click settings.", "Log in. Then click settings."),
         ]) { TextCleaner.clean($0) }
     }
 

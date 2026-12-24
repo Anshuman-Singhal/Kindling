@@ -61,18 +61,36 @@ final class SpokenEndToEndTests: XCTestCase {
         }
     }
 
-    /// Double-tap: the box re-reads the growing audio. What it shows last is what gets pasted.
-    func testLiveBoxEndsOnThePastedText() async throws {
-        let samples = try audio("Thanks for the notes. The budget is due on Monday \(pause(200)) delete that last sentence \(pause(200)) the budget is due on Friday",
-                                voice: "Samantha")
+    /// Double-tap on a long dictation: the box keeps older audio as text and re-reads only the newest,
+    /// the way the app does. The take-back holds in both, and the box ends on what gets pasted.
+    func testLiveBoxMatchesThePastedTextOnALongDictation() async throws {
+        let samples = try audio("""
+            Hi everyone, here is the plan for next week. On Monday we finish the design review and send the notes to the client. \
+            On Tuesday the engineers start on the search page, and Priya will help Sam with the database. \
+            Wednesday is the big meeting at ten in the morning, so please keep that hour free. \
+            On Thursday we test everything on phones and tablets. The party is on Saturday night \
+            \(pause(200)) delete that last sentence \(pause(200)) On Friday we ship the update if the tests look good.
+            """, voice: "Samantha")
+        XCTAssertGreaterThan(Double(samples.count), LiveText.commitAfterSeconds * AudioClip.sampleRate)
+        var kept = "", keptUpTo = 0, box = ""
         let step = Int(LiveText.interval * AudioClip.sampleRate)
-        var box = ""
-        for end in stride(from: step, to: samples.count, by: step) + [samples.count] {
-            box = TextCleaner.clean(try await Self.transcriber.transcribe(Array(samples[..<end])))
+        for end in Array(stride(from: step, to: samples.count, by: step)) + [samples.count] {
+            let soFar = Array(samples[..<end])
+            if let cut = LiveText.nextCommit(soFar, committedUpTo: keptUpTo) {
+                kept += (kept.isEmpty ? "" : " ") + (try await Self.transcriber.transcribe(Array(soFar[keptUpTo..<cut])))
+                keptUpTo = cut
+            }
+            let newest = try await Self.transcriber.transcribe(Array(soFar[keptUpTo...]))
+            box = TextCleaner.clean([kept, newest].filter { !$0.isEmpty }.joined(separator: " "))
         }
+        XCTAssertGreaterThan(keptUpTo, 0)
         let pasted = TextCleaner.clean(try await Self.transcriber.transcribe(samples))
-        XCTAssertEqual(box, pasted)
-        XCTAssertEqual(WordErrorRate.words(pasted), WordErrorRate.words("thanks for the notes the budget is due on friday"))
+        for text in [box, pasted] {
+            XCTAssertFalse(text.contains("party"), text)
+            XCTAssertFalse(text.lowercased().contains("delete"), text)
+            XCTAssertTrue(text.contains("tablets") && text.contains("ship the update"), text)
+        }
+        XCTAssertLessThanOrEqual(WordErrorRate.rate(reference: pasted, hypothesis: box), 0.05, "box: \(box)\npasted: \(pasted)")
     }
 
     // MARK: Speaking and hearing
@@ -105,6 +123,7 @@ final class SpokenEndToEndTests: XCTestCase {
         say.arguments = ["-v", voice, "-r", "185", "-o", url.path, spoken]
         try say.run()
         say.waitUntilExit()
+        XCTAssertEqual(say.terminationStatus, 0, "macOS has no \(voice) voice here")
         return try Transcriber.loadSamples(from: url)
     }
 }

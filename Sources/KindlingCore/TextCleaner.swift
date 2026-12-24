@@ -90,7 +90,7 @@ public enum TextCleaner {
     /// Thorough's plain fixes, used before the AI model and without it. Apple's small
     /// model can't untangle these reliably, so rules do: "decided, or proposed actually,"
     /// → "proposed", "where just where are we" → "where are we", "And so I did" → "I did".
-    public static func thoroughFixes(_ text: String) -> String {
+    static func thoroughFixes(_ text: String) -> String {
         var t = applyInlineSwaps(text)
         t = replace(t, #"\b([\p{L}']+)\s+(?:just|like)\s+\1\b"#, with: "$1")
         t = replace(t, #"(^|[.!?]\s+)and so\s+(?!on\b)"#, with: "$1")
@@ -107,7 +107,7 @@ public enum TextCleaner {
         while i < words.count {
             defer { i += 1 }
             guard words[i].key == "or", words[i - 1].trail == ",",
-                  let actually = (i + 2..<min(words.count, i + 7)).first(where: { words[$0].key == "actually" }),
+                  let actually = words.indices.dropFirst(i + 2).prefix(5).first(where: { words[$0].key == "actually" }),
                   !words[i..<actually].contains(where: \.pauses) else { continue }
             let new = words[(i + 1)..<actually].map(\.key)
             let sentence = Clauses.sentenceStart(words, before: i)
@@ -158,13 +158,13 @@ public enum TextCleaner {
     }
 
     /// "I I think" and "I, I think" → "I think". A comma only counts between small words,
-    /// where a repeat is a stumble: "no, no" and "very, very" are said on purpose.
+    /// where a repeat is a stumble: "no, no" and "very, very" are said on purpose. So are digits ("555 555").
     static func collapseStutters(_ text: String) -> String {
         let small: Set<String> = ["i", "the", "a", "an", "we", "you", "they", "he", "she", "it", "to", "and", "but", "of", "in", "my", "if"]
         let words = SpokenWords.split(text)
         var out: [SpokenWord] = []
         for word in words {
-            if let last = out.last, last.key == word.key, last.breaks.isEmpty, !okToRepeat.contains(word.key),
+            if let last = out.last, last.key == word.key, last.breaks.isEmpty, !okToRepeat.contains(word.key), SpokenWords.Kind.of(word.key) != .number,
                last.trail.isEmpty || (last.trail == "," && small.contains(word.key)) {
                 out[out.count - 1].trail = word.trail
                 out[out.count - 1].breaks = word.breaks

@@ -19,7 +19,7 @@ final class HeardTranscriptTests: XCTestCase {
             ("The meeting is on Thursday at noon. Okay, delete that last sentence. The meeting moved to Friday.", "The meeting moved to Friday."),
             ("The meeting is on Thursday at noon um delete that last sentence the meeting moved to Friday.", "The meeting moved to Friday."),
             ("First we ship, then we rest, then we party, delete the last two sentences", "First we ship."),
-            ("I need eggs, milk and bread, delete bread.", "I need eggs and milk."),
+            ("I need eggs, milk and bread. Delete that bread.", "I need eggs and milk."),
         ]) { TextCleaner.clean($0) }
     }
 

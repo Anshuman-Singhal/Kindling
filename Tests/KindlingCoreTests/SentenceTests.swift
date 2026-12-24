@@ -40,7 +40,11 @@ final class SentenceTests: XCTestCase {
             "On Monday we finish the design review, on Tuesday the engineers start on the search page, and on Wednesday we ship.",
             "So far it works.", "So much for that plan.", "Like I said, it works.", "Well done, team.", "Okay. Let's start.",
             "It goes over and over and over.", "Should you need help, call me.", "The meeting's at noon, bring your laptop, and don't forget the charger.",
-            "Do you know the answer?", "Run ./build and check .env first.", "Open README.md. Then check it.",
+            "Do you know the answer?", "Do it in a separate branch.", "Have it return an error when the input is empty.",
+            "Based on the data, we should wait.", "According to Sam, the launch is fine.", "Thanks to Sam, the launch went well.",
+            "Assuming it works, we can ship.", "Looking at the logs, the error is clear.", "The last time we met, you said yes.",
+            "Not only is it slow, it is also loud.", "Had I known, I would have called.", "So that we are clear, the plan is fine.",
+            "First, we need flour, then, we need eggs.", "The code is one two one two three four.", "Call 415 867 415 867.", "Run ./build and check .env first.", "Open README.md. Then check it.",
         ]
         checkAll("good sentences stay", stay.map { ($0, $0) }, thorough)
     }

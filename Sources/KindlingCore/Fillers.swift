@@ -11,10 +11,10 @@ enum Fillers {
         whole.firstMatch(in: word, range: NSRange(word.startIndex..., in: word)) != nil
     }
 
-    /// The same sound can be a real word: the ER, 5 mm, an aha moment.
+    /// The same sound can be a real word: the ER, 5 mm, an aha moment, or quoted ("um").
     private static func isRealWord(_ words: [SpokenWord], _ i: Int) -> Bool {
         let w = words[i]
-        if w.text == "ER" || w.text == "ERM" { return true }
+        if w.text == "ER" || w.text == "ERM" || !w.lead.isEmpty { return true }
         if w.key == "mm", i > 0, words[i - 1].text.last?.isNumber == true { return true }
         return i + 1 < words.count && words[i + 1].key.hasPrefix("moment") && !w.pauses
     }
@@ -25,6 +25,12 @@ enum Fillers {
     /// These can end a sentence ("what it's for"), but not when an um follows.
     private static let rarelyLast: Set<String> = ["is", "are", "was", "were", "to", "of", "at", "for", "with", "about", "in",
                                                   "on", "from", "but", "because", "that", "be", "will", "we"]
+
+    /// "That's where we are. Um, now let's…": what follows the um is a sentence of its own.
+    private static func opensThought(_ words: [SpokenWord], _ i: Int) -> Bool {
+        let openers: Set<String> = ["now", "then", "so", "but", "and", "or", "also", "okay", "ok", "well", "yes", "yeah", "no", "please", "thanks"]
+        return openers.contains(words[i].key) || Clauses.startsClause(words, at: i)
+    }
 
     static func remove(from text: String) -> String {
         let words = SpokenWords.split(text)
@@ -46,7 +52,8 @@ enum Fillers {
                 continue
             }
             if let last = out.last, last.breaks.isEmpty, last.trail == ".",
-               last.text != "A", neverLast.contains(last.key) || (hesitated && rarelyLast.contains(last.key)) {
+               last.text != "A", neverLast.contains(last.key)
+                || (hesitated && rarelyLast.contains(last.key) && !opensThought(words, i)) {
                 out[out.count - 1].trail = ""
                 SpokenWords.lowercaseIfOrdinary(&word)
             }
