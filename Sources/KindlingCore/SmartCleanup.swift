@@ -188,8 +188,9 @@ public enum SmartCleanup {
     /// on almost everything. Light runs it when there's something to fix: a spoken
     /// correction, a list or amount, a likely slip, or a long dictation.
     public static func needsModel(_ transcript: String, style: String = "", thorough: Bool = false) -> Bool {
-        if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
         let words = WordErrorRate.words(transcript)
+        guard !words.isEmpty else { return false }
+        if !style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
         if thorough && words.count >= 3 { return true }
         if words.count >= lightModelWords || hasLikelySlip(words) { return true }
         return words.contains { modelCues.contains($0) }
@@ -246,7 +247,7 @@ public enum SmartCleanup {
     }
 
     static func tookSomethingBack(_ words: [String]) -> Bool {
-        let spoken = words.filter { !TextCleaner.fillers.contains($0) }
+        let spoken = words.filter { !Fillers.isFiller($0) }
         for i in spoken.indices {
             for cue in correctionCues {
                 let parts = cue.split(separator: " ").map(String.init)
@@ -264,7 +265,7 @@ public enum SmartCleanup {
 
     static func isTidyUp(inWords: [String], outWords: [String], thorough: Bool = false) -> Bool {
         let content = inWords.filter {
-            !TextCleaner.fillers.contains($0) && !formatWords.contains($0) && !(thorough && fillerPhraseWords.contains($0))
+            !Fillers.isFiller($0) && !formatWords.contains($0) && !(thorough && fillerPhraseWords.contains($0))
         }
         // Thorough may untangle a phrase ("by starting by" → "starting by"), so it gets a little more room.
         let minKept = thorough ? 0.8 : 0.85
@@ -291,7 +292,7 @@ public enum SmartCleanup {
     /// may go, but 75% of what came after it must stay. Short dictations are
     /// exempt, since formatting ("five thousand dollars" → "$5,000") can shrink them a lot.
     static func keepsEnough(inWords: [String], outWords: [String], input: String, thorough: Bool = false) -> Bool {
-        let spoken = inWords.filter { !TextCleaner.fillers.contains($0) && !(thorough && fillerPhraseWords.contains($0)) }
+        let spoken = inWords.filter { !Fillers.isFiller($0) && !(thorough && fillerPhraseWords.contains($0)) }
         guard spoken.count >= 12 else { return true }
         var mustKeep = spoken.count
         for i in spoken.indices {

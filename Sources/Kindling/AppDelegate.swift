@@ -276,16 +276,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         ScreenWords.apply(to: text, terms: screenTerms, protected: protected, isCommon: { ScreenReader.isCommon($0) })
                     }
                     let raw = screenFix(heardText)
-                    let pressReturn = saidSend || sendArmed
-                    sendArmed = false
                     let thorough = CleanupLevel.isThorough(UserDefaults.standard.string(forKey: CleanupLevel.key))
-                    var text = TextCleaner.clean(raw, thorough: thorough)
+                    // Checked again after cleaning: "delete that last sentence send it" only shows its "send it" then.
+                    let (cleaned, saidSendLate) = TextCleaner.takeSendCommand(TextCleaner.clean(raw, thorough: thorough))
+                    var text = cleaned
+                    let pressReturn = saidSend || saidSendLate || sendArmed
+                    sendArmed = false
                     let style = UserDefaults.standard.string(forKey: "writingStyle") ?? ""
                     // The app you're typing in, so the text can match it.
                     let context = matchAppOn
                         ? AppContext.kind(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) : .other
-                    if smartCleanupOn, !raw.isEmpty, SmartCleanup.needsModel(raw, style: style, thorough: thorough),
-                       let smart = await AppleCleaner.clean(raw, style: style, context: context, thorough: thorough) {
+                    if smartCleanupOn, let smart = await AppleCleaner.polish(text, style: style, context: context, thorough: thorough) {
                         text = smart
                     }
                     text = context.adapt(words.apply(to: screenFix(text)))

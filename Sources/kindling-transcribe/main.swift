@@ -28,7 +28,7 @@ do {
     if args.contains("--clean") { print("cleaned: " + TextCleaner.clean(text)) }
     if args.contains("--smart") {
         print("apple model: \(AppleCleaner.status)")
-        print("smart: " + (await AppleCleaner.clean(text) ?? "(no result, rules would be used)"))
+        print("smart: " + (await AppleCleaner.polish(TextCleaner.clean(text)) ?? "(no result, rules would be used)"))
     }
     let audioSeconds = Double(samples.count) / AudioClip.sampleRate
     let took = done.timeIntervalSince(loaded)

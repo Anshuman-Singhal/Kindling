@@ -17,6 +17,7 @@ enum CleanupCheck {
             print("\n== \(sample.name)")
             print("said:      \(sample.said)")
             if !sample.expected.isEmpty { print("expected:  \(sample.expected)") }
+            print("rules:     \(TextCleaner.clean(sample.said, thorough: true))")
             for strategy in AppleCleaner.Strategy.allCases {
                 let start = Date()
                 let result = await AppleCleaner.run(sample.said, thorough: true, strategy: strategy)
@@ -37,7 +38,7 @@ enum CleanupCheck {
                 totals[strategy] = t
             }
         }
-        print("\n== Summary (\(samples.count) samples; lower distance is better; Thorough in the app uses fixes+examples)")
+        print("\n== Summary (\(samples.count) samples; lower distance is better; Thorough in the app uses rules+examples)")
         for strategy in AppleCleaner.Strategy.allCases {
             guard let t = totals[strategy] else { continue }
             let n = Double(samples.count)
