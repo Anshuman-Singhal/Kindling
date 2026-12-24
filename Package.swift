@@ -21,5 +21,7 @@ let package = Package(
         // Transcribes a sound file from the command line. Used by CI to check accuracy.
         .executableTarget(name: "kindling-transcribe", dependencies: ["KindlingCore", "KindlingSpeech"]),
         .testTarget(name: "KindlingCoreTests", dependencies: ["KindlingCore"]),
+        // Speaks sentences with macOS `say` and runs them through the real speech model.
+        .testTarget(name: "KindlingSpeechTests", dependencies: ["KindlingCore", "KindlingSpeech"]),
     ]
 )

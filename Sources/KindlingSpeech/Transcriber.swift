@@ -7,6 +7,7 @@ import KindlingCore
 /// The model downloads once on first use, then loads from disk.
 public actor Transcriber {
     private var manager: AsrManager?
+    public private(set) var lastTimings: [(token: String, start: Double, end: Double)] = []
     /// One transcription at a time. An actor lets a second call start while the
     /// first is waiting on the model, and two runs sharing the model can mix up
     /// their results. The live preview and the final pass would do exactly that.
@@ -45,6 +46,7 @@ public actor Transcriber {
         guard let manager else { return "" }
         var decoderState = TdtDecoderState.make()
         let result = try await manager.transcribe(samples, decoderState: &decoderState)
+        lastTimings = (result.tokenTimings ?? []).map { ($0.token, $0.startTime, $0.endTime) }
         return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
