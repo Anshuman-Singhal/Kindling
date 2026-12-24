@@ -80,6 +80,10 @@ enum Sentences {
             // "Sam and I are going" is one subject.
             if !words[i - 1].pauses, words[i - 1].text.first?.isUppercase == true, next == "i" { return false }
             if Fillers.neverLast.contains(words[i - 1].key) { return false }
+            // "The app and the website are slow" is one subject too.
+            if Clauses.determiners.contains(next), words[max(start, i - 3)..<(i - 1)].contains(where: { Clauses.determiners.contains($0.key) }) {
+                return false
+            }
             var clause = i - 1
             while clause > start, !words[clause - 1].pauses { clause -= 1 }
             return standsAlone(words, clause..<i)
@@ -101,18 +105,22 @@ enum Sentences {
     private static func endSentences(_ words: inout [SpokenWord]) {
         guard !words.isEmpty else { return }
         let last = words.count - 1
-        if words.count >= 5, !words[last].pauses, !TakeBacks.dangling.contains(words[last].key) { words[last].trail = "." }
+        // A list or a letter set out in lines keeps its own endings.
+        let oneParagraph = !words.contains { !$0.breaks.isEmpty }
+        if words.count >= 5, oneParagraph, !words[last].pauses, !TakeBacks.dangling.contains(words[last].key) { words[last].trail = "." }
         var start = 0
         for i in words.indices where words[i].endsSentence {
-            if words[i].trail == ".", i - start >= 3, isQuestion(words, at: start) { words[i].trail = "?" }
+            if words[i].trail == ".", i - start >= 3, isQuestion(words, from: start, to: i) { words[i].trail = "?" }
             start = i + 1
         }
     }
 
-    private static func isQuestion(_ words: [SpokenWord], at i: Int) -> Bool {
+    private static func isQuestion(_ words: [SpokenWord], from i: Int, to end: Int) -> Bool {
         let asking: Set<String> = ["can", "could", "would", "will", "do", "does", "did", "are", "is", "have", "has"]
         // "Do it again" and "Have it return an error" are instructions.
         if ["do", "have"].contains(words[i].key), words[i + 1].key == "it" { return false }
+        // "Can you fix this, it keeps crashing." ends on a statement.
+        if (i..<end).contains(where: { words[$0].trail == "," && Clauses.startsClause(words, at: $0 + 1) }) { return false }
         return asking.contains(words[i].key) && Clauses.subjectPronouns.contains(words[i + 1].key)
     }
 }

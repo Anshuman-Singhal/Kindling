@@ -23,12 +23,14 @@ enum Fillers {
     /// speech model end the sentence early: "the budget is. Um. About five hundred."
     static let neverLast: Set<String> = ["the", "a", "an", "and", "or", "my", "your", "our", "their"]
     /// These can end a sentence ("what it's for"), but not when an um follows.
-    private static let rarelyLast: Set<String> = ["is", "are", "was", "were", "to", "of", "at", "for", "with", "about", "in",
-                                                  "on", "from", "but", "because", "that", "be", "will", "we"]
+    private static let rarelyLast: Set<String> = ["is", "are", "was", "were", "to", "of", "at", "for", "but", "because",
+                                                  "that", "be", "will", "we"]
 
     /// "That's where we are. Um, now let's…": what follows the um is a sentence of its own.
-    private static func opensThought(_ words: [SpokenWord], _ i: Int) -> Bool {
+    private static func opensThought(_ words: [SpokenWord], _ i: Int, after last: String) -> Bool {
         let openers: Set<String> = ["now", "then", "so", "but", "and", "or", "also", "okay", "ok", "well", "yes", "yeah", "no", "please", "thanks"]
+        // "I want to. Uh, move it" is one thought, though "move" could open another.
+        if last != "to", Clauses.imperatives.contains(words[i].key) { return true }
         return openers.contains(words[i].key) || Clauses.startsClause(words, at: i)
     }
 
@@ -53,7 +55,7 @@ enum Fillers {
             }
             if let last = out.last, last.breaks.isEmpty, last.trail == ".",
                last.text != "A", neverLast.contains(last.key)
-                || (hesitated && rarelyLast.contains(last.key) && !opensThought(words, i)) {
+                || (hesitated && rarelyLast.contains(last.key) && !opensThought(words, i, after: last.key)) {
                 out[out.count - 1].trail = ""
                 SpokenWords.lowercaseIfOrdinary(&word)
             }

@@ -68,6 +68,7 @@ final class SpokenEndToEndTests: XCTestCase {
             Hi everyone, here is the plan for next week. On Monday we finish the design review and send the notes to the client. \
             On Tuesday the engineers start on the search page, and Priya will help Sam with the database. \
             Wednesday is the big meeting at ten in the morning, so please keep that hour free. \
+            Bring your laptop and the notes from last week, and tell Maya if you are running late that day. \
             On Thursday we test everything on phones and tablets. The party is on Saturday night \
             \(pause(200)) delete that last sentence \(pause(200)) On Friday we ship the update if the tests look good.
             """, voice: "Samantha")

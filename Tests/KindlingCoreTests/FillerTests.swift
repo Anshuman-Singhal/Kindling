@@ -45,6 +45,8 @@ final class FillerTests: XCTestCase {
             ("That's where we are. Um, now let's talk about pricing.", "That's where we are. Now let's talk about pricing."),
             ("I don't know what it is. Um, let's check.", "I don't know what it is. Let's check."),
             ("Yes we will. Uh, Sam will help.", "Yes we will. Sam will help."),
+            ("Log in. Um, click settings. Then log out.", "Log in. Click settings. Then log out."),
+            ("Turn it on. Uh, check the logs.", "Turn it on. Check the logs."),
             ("Log in. Um, then click settings.", "Log in. Then click settings."),
         ]) { TextCleaner.clean($0) }
     }

@@ -48,7 +48,7 @@ enum TakeBacks {
     private static let leadIns = phrases("actually", "wait", "no", "oh", "oops", "sorry", "okay", "ok", "please", "well", "alright",
                                          "never mind", "nevermind", "hold on", "on second thought", "you know what", "my bad", "hey kindling")
     /// These take back what you just said on their own. The other verbs are just as often an instruction
-    /// about a file ("remove the last word"), so they need "that last sentence" to point back at your words.
+    /// ("undo that last part", "remove the last word"), so they only count with "last sentence".
     private static let coreVerbs: Set<String> = ["delete", "scratch", "strike", "erase"]
     private static let verbs = phrases("delete", "scratch", "strike", "erase", "remove", "undo", "cut", "take out", "get rid of", "cross out")
     private static let tails = phrases("please", "i said", "i just said", "that i said", "that i just said")
@@ -133,15 +133,18 @@ enum TakeBacks {
         let that = ["that", "this", "those"].contains(determiner)
         let target: Target
         switch unit {
-        case "sentence", "sentences", "part", "parts", "bit", "phrase":
+        case "sentence", "sentences":
             guard that || (last && (determiner == nil || coreVerbs.contains(verb))) else { return nil }
             target = .sentences(count)
+        case "part", "parts", "bit", "phrase":
+            guard that || last, coreVerbs.contains(verb) else { return nil }
+            target = .sentences(count)
         case "word", "words":
-            guard that || (last && coreVerbs.contains(verb)) else { return nil }
+            guard that || last, coreVerbs.contains(verb) else { return nil }
             target = .words(count)
         case "line", "lines", "thing", "paragraph":
             // "delete that line" or "delete the last line" is as likely about a file, so these need "that last".
-            guard that, last else { return nil }
+            guard that, last, coreVerbs.contains(verb) else { return nil }
             target = unit == "paragraph" ? .paragraph : .sentences(count)
         default:
             return nil
@@ -195,7 +198,7 @@ enum TakeBacks {
     private static func isEcho(_ name: [String], in words: [SpokenWord], before command: Int) -> Bool {
         let at = command - name.count
         guard at > 0, SpokenWords.matches(name, in: words, at: at) else { return false }
-        return words[at - 1].trail == "," || ["and", "or"].contains(words[at - 1].key) || prepositions.contains(words[at - 1].key)
+        return words[at - 1].trail == "," || !words[at - 1].breaks.isEmpty || ["and", "or"].contains(words[at - 1].key) || prepositions.contains(words[at - 1].key)
             || prepositions.contains(name[0]) || name[0] == "with" || SpokenWords.Kind.of(name[name.count - 1]) != nil
     }
 
@@ -204,7 +207,7 @@ enum TakeBacks {
     /// Words that lead into "delete that…" and make it part of what you're saying.
     private static let governors: Set<String> = [
         "to", "can", "could", "should", "would", "will", "may", "might", "must", "shall", "do", "does", "did", "don't", "didn't",
-        "won't", "not", "never", "always", "from", "fix", "test", "use", "i", "you", "we", "they", "he", "she", "it", "and", "or",
+        "won't", "not", "never", "always", "from", "fix", "test", "use", "i", "you", "we", "they", "he", "she", "it", "and", "or", "but",
         "then", "let's", "lets", "just", "also", "help", "the", "a", "an", "of", "for", "with", "by", "if", "when", "that", "who",
         "which", "why", "how", "gonna", "wanna", "gotta", "go", "called", "named", "command", "phrase", "words", "word", "like",
         "so", "please", "try", "than", "as", "be", "is",
@@ -220,6 +223,8 @@ enum TakeBacks {
     ]
 
     private static func isMeant(_ command: Command, in words: [SpokenWord], at i: Int) -> Bool {
+        // Nothing said yet: "Remove that last sentence" is about text somewhere else.
+        if i == 0, !coreVerbs.contains(command.verb) { return false }
         if i > 0 {
             let before = words[i - 1]
             if !before.pauses {
@@ -229,7 +234,7 @@ enum TakeBacks {
             }
             // "When I say, delete that last sentence, …", "Then, delete that last sentence".
             if before.pauses, !before.endsSentence,
-               reporting.contains(before.key) || ["then", "and", "so", "or", "first", "next"].contains(before.key) { return false }
+               reporting.contains(before.key) || ["then", "and", "but", "so", "or", "first", "next"].contains(before.key) { return false }
             // "On the homepage, delete that last sentence" says where, so it's an instruction.
             let sentence = Clauses.sentenceStart(words, before: i)
             if !before.endsSentence, prepositions.contains(words[sentence].key),
@@ -244,9 +249,9 @@ enum TakeBacks {
         if followers.contains(after) { return false }
         guard command.target == .that else { return true }
         // "delete that file": "that" points at the next word. "delete that the demo is at one": it can't.
-        if command.verb == "scratch" { return !["idea", "plan", "itch", "thought", "one", "off"].contains(after) }
         return Clauses.subjectPronouns.contains(after) || Clauses.determiners.contains(after) || SpokenWords.Kind.of(after) != nil
-            || ["let's", "thanks", "thank", "please", "hey", "actually"].contains(after) || after.contains("'")
+            || ["let's", "thanks", "thank", "please", "hey", "actually", "send", "tell", "bring", "make", "let", "ask", "meet", "get", "take",
+                "give", "keep", "add", "go", "buy", "put", "try", "find", "use"].contains(after) || after.contains("'")
     }
 
     // MARK: Carrying it out
@@ -269,7 +274,7 @@ enum TakeBacks {
             words.removeSubrange(start..<command.end)
             return start
         case .words(let n):
-            return dropWords(n, &words, at: i, command.end)
+            return i > 0 ? dropWords(n, &words, at: i, command.end) : nil
         case .named(let name):
             guard let at = lastIndex(of: name, in: words, before: i, sentences: 3) else { return nil }
             return cut(at..<(at + name.count), from: &words, command: i..<command.end)
@@ -318,6 +323,7 @@ enum TakeBacks {
         // Said in one breath with the command, the sentence ends where the command did.
         if !ending.endsSentence { ending = words[command.upperBound - 1] }
         words.removeSubrange(command)
+        if !wasLast, words[end - 1].trail == "," { words[end - 1].trail = ending.trail }
         var removedAnd = false
         if wasLast {
             while range.lowerBound > 0, !words[range.lowerBound - 1].endsSentence, dangling.contains(words[range.lowerBound - 1].key) {
@@ -325,7 +331,13 @@ enum TakeBacks {
                 range = (range.lowerBound - 1)..<range.upperBound
             }
         }
+        // "Sam is late, and we ship" without its first part doesn't open on "and".
+        if range.lowerBound == 0 || words[range.lowerBound - 1].endsSentence, range.upperBound < words.count,
+           !words[range.upperBound - 1].endsSentence, ["and", "but", "or"].contains(words[range.upperBound].key) {
+            range = range.lowerBound..<(range.upperBound + 1)
+        }
         words.removeSubrange(range)
+        if range.lowerBound == words.count, range.lowerBound > 0 { words[range.lowerBound - 1].breaks = "" }
         let at = range.lowerBound, removed = range.count
         if at > 0, wasLast, !words[at - 1].endsSentence {
             words[at - 1].trail = ending.trail

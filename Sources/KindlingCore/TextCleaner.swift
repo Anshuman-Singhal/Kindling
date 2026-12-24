@@ -73,7 +73,7 @@ public enum TextCleaner {
         tidy(collapseStutters(Fillers.remove(from: output)))
     }
 
-    /// Only the spoken take-backs.
+    /// Only the spoken take-backs, so tests can check them apart from the other steps.
     static func applyTakeBacks(_ raw: String) -> String {
         tidy(TakeBacks.apply(to: raw))
     }

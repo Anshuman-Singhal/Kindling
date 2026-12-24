@@ -109,7 +109,7 @@ enum Clauses {
     /// "Based on what we know, …", "Had I known, …": these lean on the words after the comma.
     private static let leaning: Set<String> = ["based", "compared", "regardless", "not", "had", "despite", "except", "besides", "rather", "just"]
     /// Openers of a sentence without a subject: "Thanks for the notes", "Send it to Priya".
-    private static let imperatives: Set<String> = [
+    static let imperatives: Set<String> = [
         "thanks", "thank", "please", "send", "tell", "call", "bring", "make", "let", "check", "look", "ask", "remember", "pack", "meet", "get",
         "take", "give", "keep", "add", "run", "open", "go", "email", "text", "write", "read", "book", "buy", "pick", "put", "try", "find",
         "set", "move", "finish", "start", "use", "update", "fix", "push",

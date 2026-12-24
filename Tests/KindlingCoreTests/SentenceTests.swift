@@ -44,7 +44,9 @@ final class SentenceTests: XCTestCase {
             "Based on the data, we should wait.", "According to Sam, the launch is fine.", "Thanks to Sam, the launch went well.",
             "Assuming it works, we can ship.", "Looking at the logs, the error is clear.", "The last time we met, you said yes.",
             "Not only is it slow, it is also loud.", "Had I known, I would have called.", "So that we are clear, the plan is fine.",
-            "First, we need flour, then, we need eggs.", "The code is one two one two three four.", "Call 415 867 415 867.", "Run ./build and check .env first.", "Open README.md. Then check it.",
+            "First, we need flour, then, we need eggs.", "The code is one two one two three four.", "Call 415 867 415 867.", "Milk\nEggs\nBread and butter and jam too", "Can you fix this, it keeps crashing.",
+            "Please check why the page with the images and the videos are still loading way too slowly for me and for everyone else on the team today.",
+            "The thing I noticed is that the app and the website are different colors even though we agreed on one palette for both of them last week.", "Run ./build and check .env first.", "Open README.md. Then check it.",
         ]
         checkAll("good sentences stay", stay.map { ($0, $0) }, thorough)
     }

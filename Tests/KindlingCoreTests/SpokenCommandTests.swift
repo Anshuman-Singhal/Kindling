@@ -14,7 +14,7 @@ final class SpokenCommandTests: XCTestCase {
         "scratch that", "scratch that last sentence", "scratch the last part", "scratch that last part",
         "strike that", "strike that last sentence", "erase that last sentence", "remove that last sentence",
         "erase the last sentence", "undo that last sentence", "take out that last sentence", "get rid of that last sentence",
-        "cut that last sentence", "take that last part out", "delete that last sentence please", "please delete that last sentence",
+        "cut that last sentence", "take that last sentence out", "delete that last sentence please", "please delete that last sentence",
         "actually delete that last sentence", "wait delete that last sentence", "no wait scratch that", "wait no scratch that",
         "okay delete that last sentence", "oh delete that last sentence", "sorry delete that last sentence",
         "never mind delete that last sentence", "actually no scratch that", "um delete that last sentence",
@@ -97,6 +97,9 @@ final class SpokenCommandTests: XCTestCase {
             ("Bring the charger and the blue umbrella. Delete that part about the umbrella.", "Bring the charger."),
             ("Bring the charger and the blue umbrella. Delete that umbrella part.", "Bring the charger."),
             ("The launch is Friday. Sam is late again. We ship on time. Delete that part about Sam.", "The launch is Friday. We ship on time."),
+            ("I will be really late tonight, delete the word really.", "I will be late tonight."),
+            ("Bring the charger and the blue umbrella, delete that part about the charger.", "The blue umbrella."),
+            ("Groceries new line milk new line eggs new line bread delete that bread", "Groceries\nMilk\nEggs"),
             ("Tell Maya hello. Delete the word hello. Thanks.", "Tell Maya. Thanks."),
         ], box)
     }
@@ -146,6 +149,11 @@ final class SpokenCommandTests: XCTestCase {
             "The landing page mentions free trials. Take out the part about free trials.",
             "The readme talks about pricing and billing. Delete the part about pricing.", "The title says hello world. Delete the word hello.",
             "The repo has old code. Delete that code.", "Go to the intro, delete that last sentence, and save.",
+            "Keep the intro, but delete that last sentence.", "The draft looks great but remove that last part.",
+            "Undo that last part. Try again with a different color.", "Remove that last part. Make the button blue.",
+            "The output looks right. Undo that last part. Keep the rest.", "Remove that last sentence. Make the button blue.",
+            "Add a sidebar. Scratch that last idea. Use a modal.", "Add a sidebar. Scratch that approach. Use a modal.",
+            "Scratch that code and start over.", "Erase the last two words.",
             "We started from scratch that day.", "We built this from scratch that summer.", "Delete that last sentence never works.",
             "Delete that last sentence doesn't work.", "Scratch that doesn't work.", "Fix delete that last sentence.",
         ]
