@@ -62,7 +62,7 @@ enum TakeBacks {
         let heardI = words[i].key == "i" && !words[i].pauses && i > 0 && words[i - 1].pauses
         if heardI { j += 1 }
         while let n = SpokenWords.longest(leadIns, in: words, at: j) { j += n }
-        // "take that last part out"
+        // "take that last sentence out"
         if SpokenWords.matches(["take"], in: words, at: j), !words[j].pauses,
            let object = object(in: words, at: j + 1, verb: "take", commandStart: i), !words[object.end - 1].pauses,
            object.end < words.count, ["out", "back"].contains(words[object.end].key) {

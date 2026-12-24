@@ -14,7 +14,7 @@ enum Fillers {
     /// The same sound can be a real word: the ER, 5 mm, an aha moment, or quoted ("um").
     private static func isRealWord(_ words: [SpokenWord], _ i: Int) -> Bool {
         let w = words[i]
-        if w.text == "ER" || w.text == "ERM" || !w.lead.isEmpty { return true }
+        if w.text == "ER" || w.text == "ERM" || w.lead.contains(where: { "\"“‘'".contains($0) }) { return true }
         if w.key == "mm", i > 0, words[i - 1].text.last?.isNumber == true { return true }
         return i + 1 < words.count && words[i + 1].key.hasPrefix("moment") && !w.pauses
     }
