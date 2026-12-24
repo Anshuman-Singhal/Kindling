@@ -31,7 +31,7 @@ enum Clauses {
     private static let asideVerbs: Set<String> = ["think", "guess", "mean", "know", "believe", "hope", "suppose", "said"]
 
     /// A subject and its verb start at `i`: "we should", "the budget is", "it's", "let's".
-    static func startsClause(_ words: [SpokenWord], at i: Int, before end: Int? = nil) -> Bool {
+    static func startsClause(_ words: [SpokenWord], at i: Int, before end: Int? = nil, generous: Bool = false) -> Bool {
         let end = end ?? words.count
         guard i < end else { return false }
         let first = words[i].key
@@ -51,6 +51,7 @@ enum Clauses {
             let key = words[j].key
             // The noun comes first, so "my like" isn't a clause.
             if j > i + 1 || soleSubjects.contains(first), finiteAfterNoun(key) { return true }
+            if generous, j > i + 1, looksLikeVerb(words, at: j, before: end) { return true }
             // "the last time we met" is not "the … met".
             if words[j].pauses || subordinators.contains(key) || subjectPronouns.contains(key) { return false }
         }
@@ -62,13 +63,21 @@ enum Clauses {
             || isPastTense(key)
     }
 
+    /// "My flight lands at six": a word on -s after the noun, with the rest of the thought behind it. Could also be
+    /// a plural ("the new slides for the deck"), so it only counts where a wrong guess keeps more of your words.
+    private static func looksLikeVerb(_ words: [SpokenWord], at j: Int, before end: Int) -> Bool {
+        let key = words[j].key
+        guard key.count > 3, key.hasSuffix("s"), !key.hasSuffix("ss"), !key.hasSuffix("'s"), !words[j].pauses, j + 1 < end else { return false }
+        return leanOpeners.contains(words[j + 1].key) || determiners.contains(words[j + 1].key)
+    }
+
     private static func isPastTense(_ key: String) -> Bool { key.count > 4 && key.hasSuffix("ed") }
 
     /// Two sentences joined by just a comma: a finished thought before `i`, a new one from it.
-    static func isSplice(_ words: [SpokenWord], at i: Int) -> Bool {
+    static func isSplice(_ words: [SpokenWord], at i: Int, generous: Bool = false) -> Bool {
         guard i > 0, i < words.count, words[i - 1].trail == ",", words[i - 1].breaks.isEmpty else { return false }
         let start = words[i].key == "then" ? i + 1 : i
-        guard startsClause(words, at: start), !unfinished.contains(words[i - 1].key) else { return false }
+        guard startsClause(words, at: start, generous: generous), !unfinished.contains(words[i - 1].key) else { return false }
         // "It's good, I think."
         let length = (words[i...].firstIndex { $0.pauses } ?? words.count - 1) - i + 1
         if length < 3 || (start + 1 < words.count && asideVerbs.contains(words[start + 1].key) && words[start].key == "i" && length < 5) { return false }
@@ -113,11 +122,13 @@ enum Clauses {
         "maybe", "hopefully", "eventually", "meanwhile", "instead", "and", "but", "or", "then", "one", "last", "this", "another",
     ]
 
-    /// Where the sentence holding the word before `end` begins.
+    /// Where the sentence holding the word before `end` begins. Take-backs cut from here, so when it's
+    /// unclear whether a comma joins two sentences, this picks the shorter one: better to leave a few
+    /// words you meant to drop than to drop some you meant to keep.
     static func sentenceStart(_ words: [SpokenWord], before end: Int) -> Int {
         guard end > 0 else { return 0 }
         var i = end - 1
-        while i > 0, !words[i - 1].endsSentence, !isSplice(words, at: i) { i -= 1 }
+        while i > 0, !words[i - 1].endsSentence, !isSplice(words, at: i, generous: true) { i -= 1 }
         return i
     }
 }

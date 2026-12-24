@@ -62,7 +62,8 @@ enum Sentences {
         while start < words.count {
             let end = (words[start...].firstIndex { $0.endsSentence } ?? words.count - 1) + 1
             guard end - start > runOnWords, let at = joint(in: words, from: start, to: end) else { start = end; continue }
-            words[at - 1].trail = "."
+            // Keeps a closing quote or bracket.
+            words[at - 1].trail = words[at - 1].trail.filter { $0 != "," } + "."
             // "and" only joins; "so", "but" and "then" say how the thoughts connect.
             if words[at].key == "and" { words.remove(at: at) }
             start = at

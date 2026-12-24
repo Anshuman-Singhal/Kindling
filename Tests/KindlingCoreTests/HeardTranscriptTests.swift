@@ -20,6 +20,11 @@ final class HeardTranscriptTests: XCTestCase {
             ("The meeting is on Thursday at noon um delete that last sentence the meeting moved to Friday.", "The meeting moved to Friday."),
             ("First we ship, then we rest, then we party, delete the last two sentences", "First we ship."),
             ("I need eggs, milk and bread. Delete that bread.", "I need eggs and milk."),
+            ("I finished the slides for the deck, my flight lands at 6 on Sunday, delete that last sentence, my flight lands at 8 on Sunday.",
+             "I finished the slides for the deck. My flight lands at 8 on Sunday."),
+            // "Uh, delete…" heard as "I delete…".
+            ("We had a good call with the client, they want to launch in the spring, I delete that last sentence, they want to launch in the fall.",
+             "We had a good call with the client. They want to launch in the fall."),
         ]) { TextCleaner.clean($0) }
     }
 
@@ -35,6 +40,7 @@ final class HeardTranscriptTests: XCTestCase {
     func testMentions() {
         let stay = ["There is an old helper function in the utils file, delete that function and run the tests again.",
                     "Go to the README, delete the last paragraph and add a new one.", "When I say delete that last sentence it should work.",
+                    "Every time I delete that last sentence it crashes.", "Thanks for the feedback. I'll delete that last sentence.",
                     "I was using double tap mode and told it to delete that last sentence and it had some problems."]
         checkAll("heard mentions", stay.map { ($0, $0) }) { TextCleaner.clean($0) }
     }

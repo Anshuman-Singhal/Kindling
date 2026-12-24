@@ -58,6 +58,9 @@ enum TakeBacks {
     /// Reads a command that starts exactly at `i` (lead-ins included). Only its wording, not yet whether it was meant.
     private static func command(in words: [SpokenWord], at i: Int) -> Command? {
         var j = i
+        // "Uh, delete that last sentence" is often heard as "I delete that last sentence."
+        let heardI = words[i].key == "i" && !words[i].pauses && i > 0 && words[i - 1].pauses
+        if heardI { j += 1 }
         while let n = SpokenWords.longest(leadIns, in: words, at: j) { j += n }
         // "take that last part out"
         if SpokenWords.matches(["take"], in: words, at: j), !words[j].pauses,
@@ -69,8 +72,11 @@ enum TakeBacks {
         let verb = words[j].key
         // The speech model sometimes hears "scratch. That".
         if words[j + n - 1].pauses, verb != "scratch" { return nil }
-        guard let found = object(in: words, at: j + n, verb: verb, commandStart: i) else { return nil }
-        return withTail(found, words)
+        guard let found = object(in: words, at: j + n, verb: verb, commandStart: i).map({ withTail($0, words) }) else { return nil }
+        if heardI {
+            guard case .sentences = found.target, found.end == words.count || words[found.end - 1].pauses else { return nil }
+        }
+        return found
     }
 
     private static func withTail(_ command: Command, _ words: [SpokenWord]) -> Command {
